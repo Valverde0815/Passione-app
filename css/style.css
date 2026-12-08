@@ -20,7 +20,10 @@ body {
   padding: 14px 16px;
   border-bottom: 4px solid var(--red);
 }
-.topbar h1 { margin: 0; font-size: 20px; letter-spacing: 2px; }
+.topbar { display: flex; align-items: center; gap: 10px; }
+.topbar h1 { margin: 0; font-size: 20px; letter-spacing: 2px; flex: 1; }
+#status { font-size: 12px; color: #bbb; }
+#logout { padding: 4px 10px; font-size: 12px; background: transparent; color: #fff; border-color: #555; }
 main { max-width: 640px; margin: 0 auto; padding: 16px; }
 h2 { font-size: 18px; margin: 8px 0 12px; }
 
@@ -75,3 +78,4 @@ canvas { width: 100%; height: auto; border-radius: 10px; display: block; margin:
 .row { flex-wrap: wrap; }
 label { font-size: 13px; color: var(--muted); }
 label input[type=number] { width: 100%; margin-top: 4px; }
+[hidden] { display: none !important; }

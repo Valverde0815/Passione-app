@@ -16,11 +16,11 @@ export function renderSchedule(app) {
         </div>
         <div class="title">${escapeHtml(matchLabel(m))}</div>
         <div class="meta">📍 ${escapeHtml(m.place)}</div>
-        ${m.result ? `<div class="meta">결과: ${m.result.us} : ${m.result.them}</div>` : ''}
+        ${m.result ? `<div class="meta">결과: ${m.result.us} : ${m.result.them}${m.record?.goals?.length ? ' · ' + escapeHtml(m.record.goals.map((g) => g.scorer).join(', ')) : ''}</div>` : ''}
         <div class="row" style="margin-top:8px">
           <button data-kakao="${m.id}">💬 카톡</button>
           <button class="ghost" data-att="${m.id}">출석 체크</button>
-          <button class="ghost" data-result="${m.id}">결과 입력</button>
+          <button class="ghost" data-result="${m.id}">기록 입력</button>
           <button class="ghost" data-del="${m.id}">삭제</button>
         </div>
       </div>`).join('') : '<p class="empty">등록된 일정이 없습니다.</p>'}
@@ -67,13 +67,5 @@ export function renderSchedule(app) {
     }));
 
   app.querySelectorAll('[data-result]').forEach((b) =>
-    b.addEventListener('click', () => {
-      const input = prompt('스코어를 입력하세요 (우리:상대, 예: 3:1)');
-      const m = input && input.match(/^\s*(\d+)\s*[:\-]\s*(\d+)\s*$/);
-      if (!m) return;
-      store.update((s) => {
-        s.matches.find((x) => x.id === b.dataset.result).result = { us: +m[1], them: +m[2] };
-      });
-      renderSchedule(app);
-    }));
+    b.addEventListener('click', () => (location.hash = `#/match/${b.dataset.result}`)));
 }
