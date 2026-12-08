@@ -3,6 +3,7 @@
 
 const KEY = 'passione-data-v1';
 
+
 const seed = {
   members: [
     { id: 'm1', name: '김민수', number: 7, position: 'FW' },
@@ -15,6 +16,12 @@ const seed = {
     { id: 'g2', date: '2026-12-20', time: '07:00', opponent: '', place: '학교 운동장', type: '훈련' },
   ],
   attendance: {}, // { [matchId]: { [memberId]: 'yes' | 'maybe' | 'no' } }
+  dues: {
+    amount: 30000,          // 월 회비
+    dueDay: 15,             // 납부 기한 (매월 n일)
+    account: '카카오뱅크 0000-00-0000000 (총무 홍길동)',
+    paid: {},               // { 'YYYY-MM': { [memberId]: true } }
+  },
   notices: [
     { id: 'n1', title: '12월 회비 납부 안내', body: '12월 회비는 15일까지 총무에게 납부해 주세요.', date: '2026-12-01', pinned: true },
   ],
@@ -25,7 +32,7 @@ let state = load();
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) return { ...structuredClone(seed), ...JSON.parse(raw) }; // 새로 생긴 항목은 기본값으로 채움
   } catch (e) {
     console.warn('저장된 데이터를 읽지 못해 기본값으로 시작합니다.', e);
   }

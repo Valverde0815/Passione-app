@@ -1,4 +1,6 @@
 import { store, uid, sortedMatches, formatDate, escapeHtml, matchLabel, today } from '../store.js';
+import { matchMsg, resultMsg } from '../messages.js';
+import { shareText } from '../share.js';
 
 export function renderSchedule(app) {
   const matches = sortedMatches();
@@ -16,6 +18,7 @@ export function renderSchedule(app) {
         <div class="meta">📍 ${escapeHtml(m.place)}</div>
         ${m.result ? `<div class="meta">결과: ${m.result.us} : ${m.result.them}</div>` : ''}
         <div class="row" style="margin-top:8px">
+          <button data-kakao="${m.id}">💬 카톡</button>
           <button class="ghost" data-att="${m.id}">출석 체크</button>
           <button class="ghost" data-result="${m.id}">결과 입력</button>
           <button class="ghost" data-del="${m.id}">삭제</button>
@@ -43,6 +46,12 @@ export function renderSchedule(app) {
     store.update((s) => s.matches.push({ id: uid(), ...f }));
     renderSchedule(app);
   });
+
+  app.querySelectorAll('[data-kakao]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const m = matches.find((x) => x.id === b.dataset.kakao);
+      shareText(m.result ? resultMsg(m) : matchMsg(m));
+    }));
 
   app.querySelectorAll('[data-att]').forEach((b) =>
     b.addEventListener('click', () => (location.hash = `#/attendance/${b.dataset.att}`)));

@@ -1,4 +1,5 @@
 import { store, sortedMatches, nextMatch, formatDate, escapeHtml, matchLabel } from '../store.js';
+import { shareImage, copyText } from '../share.js';
 
 // 인스타그램 피드 세로 비율(4:5)
 const W = 1080;
@@ -28,7 +29,7 @@ export function renderInsta(app) {
     </div>
     <canvas id="cv" width="${W}" height="${H}"></canvas>
     <div class="row">
-      <button id="download">이미지 저장 (PNG)</button>
+      <button id="download">📸 인스타 공유 / 저장</button>
       <button id="copy" class="ghost">캡션 복사</button>
     </div>
     <h2>캡션</h2>
@@ -114,22 +115,12 @@ export function renderInsta(app) {
   tplEl.addEventListener('change', fillItems);
   itemEl.addEventListener('change', draw);
 
-  app.querySelector('#download').addEventListener('click', () => {
-    const a = document.createElement('a');
-    a.download = `passione-${tplEl.value}-${Date.now()}.png`;
-    a.href = cv.toDataURL('image/png');
-    a.click();
-  });
+  // 휴대폰: 공유 시트 → 인스타그램 선택 (캡션은 자동 복사되니 붙여넣기만)
+  // PC: PNG 다운로드
+  app.querySelector('#download').addEventListener('click', () =>
+    shareImage(cv, `passione-${tplEl.value}-${Date.now()}.png`, captionEl.value));
 
-  app.querySelector('#copy').addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(captionEl.value);
-      alert('캡션을 복사했습니다.');
-    } catch {
-      captionEl.select();
-      alert('자동 복사가 안 되어 텍스트를 선택해 두었습니다. 직접 복사해 주세요.');
-    }
-  });
+  app.querySelector('#copy').addEventListener('click', () => copyText(captionEl.value));
 
   fillItems();
 }

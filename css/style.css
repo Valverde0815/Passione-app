@@ -72,3 +72,6 @@ button.ghost { background: #fff; color: var(--dark); border: 1px solid var(--lin
 canvas { width: 100%; height: auto; border-radius: 10px; display: block; margin: 10px 0; }
 .caption { width: 100%; min-height: 120px; }
 .empty { color: var(--muted); text-align: center; padding: 24px 0; }
+.row { flex-wrap: wrap; }
+label { font-size: 13px; color: var(--muted); }
+label input[type=number] { width: 100%; margin-top: 4px; }

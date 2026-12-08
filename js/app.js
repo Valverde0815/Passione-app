@@ -2,11 +2,13 @@ import { renderSchedule } from './views/schedule.js';
 import { renderAttendance } from './views/attendance.js';
 import { renderNotices } from './views/notices.js';
 import { renderInsta } from './views/insta.js';
+import { renderDues } from './views/dues.js';
 
 const routes = {
   schedule: renderSchedule,
   attendance: renderAttendance,
   notices: renderNotices,
+  dues: renderDues,
   insta: renderInsta,
 };
 

@@ -1,4 +1,6 @@
 import { store, uid, today, escapeHtml } from '../store.js';
+import { noticeMsg } from '../messages.js';
+import { shareText } from '../share.js';
 
 export function renderNotices(app) {
   const notices = [...store.get().notices].sort(
@@ -12,6 +14,7 @@ export function renderNotices(app) {
         <div class="title">${escapeHtml(n.title)}</div>
         <div style="white-space:pre-wrap">${escapeHtml(n.body)}</div>
         <div class="row" style="margin-top:8px">
+          <button data-kakao="${n.id}">💬 카톡</button>
           <button class="ghost" data-pin="${n.id}">${n.pinned ? '고정 해제' : '상단 고정'}</button>
           <button class="ghost" data-del="${n.id}">삭제</button>
         </div>
@@ -32,6 +35,9 @@ export function renderNotices(app) {
     store.update((s) => s.notices.push({ id: uid(), title: f.title, body: f.body, date: today(), pinned: !!f.pinned }));
     renderNotices(app);
   });
+
+  app.querySelectorAll('[data-kakao]').forEach((b) =>
+    b.addEventListener('click', () => shareText(noticeMsg(notices.find((n) => n.id === b.dataset.kakao)))));
 
   app.querySelectorAll('[data-pin]').forEach((b) =>
     b.addEventListener('click', () => {

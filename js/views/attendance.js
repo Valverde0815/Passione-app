@@ -1,4 +1,6 @@
 import { store, uid, sortedMatches, nextMatch, formatDate, escapeHtml, matchLabel } from '../store.js';
+import { attendanceMsg } from '../messages.js';
+import { shareText } from '../share.js';
 
 const LABELS = { yes: '참석', maybe: '미정', no: '불참' };
 
@@ -35,6 +37,7 @@ export function renderAttendance(app, matchId) {
           </span>
         </div>`).join('') || '<p class="empty">회원이 없습니다.</p>'}
     </div>
+    <button id="share" style="width:100%">💬 참석 현황 카톡 보내기</button>
 
     <h2>회원 추가</h2>
     <form class="card" id="member-form">
@@ -61,6 +64,9 @@ export function renderAttendance(app, matchId) {
       });
       renderAttendance(app, match.id);
     }));
+
+  app.querySelector('#share').addEventListener('click', () =>
+    shareText(attendanceMsg(match, s.members, att)));
 
   app.querySelector('#member-form').addEventListener('submit', (e) => {
     e.preventDefault();
