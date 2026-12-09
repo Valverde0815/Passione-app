@@ -191,7 +191,7 @@ begin
     select jsonb_agg(jsonb_build_object(
       'id', g ->> 'id', 'date', g ->> 'date', 'time', g ->> 'time', 'end', g ->> 'end', 'meet', g ->> 'meet',
       'type', g ->> 'type', 'round', g ->> 'round', 'opponent', g ->> 'opponent', 'place', g ->> 'place',
-      'region', g ->> 'region',
+      'region', g ->> 'region', 'geo', g -> 'geo',
       'uniform', g ->> 'uniform', 'opp_uniform', g ->> 'oppUniform', 'match_post', g ->> 'matchPost',
       'status', g ->> 'status', 'result', g -> 'result',
       -- 우리 팀 득점자 이름만 (시간 순). 상대 득점·도움·용병 정보는 보내지 않음

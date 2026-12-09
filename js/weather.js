@@ -1,5 +1,5 @@
 // 경기 날씨: 다가오는 경기(16일 이내) 카드에 시작 시각의 날씨·기온·강수확률
-// 위치 = 경기 지역(매칭 경기) 또는 팀 연고지(시·군·구) → 아래 좌표표(시청·구청 근처, 소수 둘째 자리)
+// 위치 = 경기 장소 좌표(카카오 장소 검색으로 정함) → 없으면 경기 지역·팀 연고지(시·군·구) 좌표표(시청·구청 근처)
 // 날씨 자료: Open-Meteo (무료, 키 없음). 보내는 것은 지역 좌표뿐, 개인정보 없음
 import { REGIONS } from './regions.js';
 import { escapeHtml } from './store.js';
@@ -65,27 +65,42 @@ function forecast([lat, lon]) {
   return p;
 }
 
-// 카드 안에 넣을 빈 칸. 지난 경기·취소·16일 넘게 남은 경기·지역 모르는 경기는 ''
-export function weatherSlot(m, teamRegion) {
+// 경기 위치: 임원이 정한 장소 좌표(m.geo) → 없으면 경기 지역·팀 연고지(시·군·구)
+export function matchSpot(m, teamRegion) {
+  if (m.geo?.lat) return { at: [m.geo.lat, m.geo.lng], label: m.geo.name || m.place };
   const region = m.region || teamRegion;
-  if (!m.date || m.status === 'cancelled' || !coordsOf(region)) return '';
+  const at = coordsOf(region);
+  return at ? { at, label: `${region} 기준` } : null;
+}
+
+// 카드 안에 넣을 빈 칸. 지난 경기·취소·16일 넘게 남은 경기·위치 모르는 경기는 ''
+export function weatherSlot(m, teamRegion) {
+  const spot = matchSpot(m, teamRegion);
+  if (!m.date || m.status === 'cancelled' || !spot) return '';
   const days = (Date.parse(`${m.date}T00:00:00+09:00`) - Date.now()) / 86400e3;
   if (days < -1 || days > 15) return '';
-  return `<div class="weather meta" data-wx="${escapeHtml(region)}" data-date="${escapeHtml(m.date)}" data-time="${escapeHtml(m.time || '')}"></div>`;
+  return `<div class="weather meta" data-wx="${spot.at.join(',')}" data-label="${escapeHtml(spot.label)}"
+    data-date="${escapeHtml(m.date)}" data-time="${escapeHtml(m.time || '')}" data-end="${escapeHtml(m.end || '')}"></div>`;
 }
 
 // 화면을 그린 뒤 호출: 빈 칸들을 날씨로 채움 (실패하면 조용히 비워 둠)
+// 기온 = 시작 시각, 강수확률 = 경기 시간(시작~종료) 중 가장 높은 값
 export function fillWeather(root) {
   root.querySelectorAll('[data-wx]').forEach(async (el) => {
     try {
-      const h = await forecast(coordsOf(el.dataset.wx));
-      const hour = (el.dataset.time || '12:00').slice(0, 2);
-      const i = h.time.indexOf(`${el.dataset.date}T${hour}:00`);
+      const h = await forecast(el.dataset.wx.split(',').map(Number));
+      const start = +(el.dataset.time || '12:00').slice(0, 2);
+      let end = el.dataset.end ? +el.dataset.end.slice(0, 2) : start + 2;
+      if (end <= start) end = Math.min(start + 2, 24); // 자정 넘는 경기
+      const idx = (hr) => h.time.indexOf(`${el.dataset.date}T${String(hr).padStart(2, '0')}:00`);
+      const i = idx(start);
       if (i < 0) return;
+      const pops = [];
+      for (let hr = start; hr < end; hr++) { const j = idx(hr); if (j >= 0 && h.precipitation_probability[j] != null) pops.push(h.precipitation_probability[j]); }
       const [icon, word] = sky(h.weather_code[i]);
-      const pop = h.precipitation_probability[i];
-      el.innerHTML = `${icon} ${word} <b>${Math.round(h.temperature_2m[i])}°</b>${pop != null ? ` · 강수 ${pop}%` : ''}`
-        + ` <span class="wx-where">${escapeHtml(el.dataset.wx)} · ${hour}시 예보</span>`;
+      el.innerHTML = `${icon} ${word} · 🌡️ <b>${Math.round(h.temperature_2m[i])}°</b>`
+        + `${pops.length ? ` · ☔ 강수 <b>${Math.max(...pops)}%</b>` : ''}`
+        + ` <span class="wx-where">${escapeHtml(el.dataset.label)} · ${start}시 예보</span>`;
     } catch { /* 날씨는 없어도 됨 */ }
   });
 }

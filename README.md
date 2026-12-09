@@ -127,7 +127,7 @@ assets/templates/   인스타 고정 틀 PNG
 ## 회원 기능 설정 (한 번만)
 
 1. **SQL**: Supabase → SQL Editor에서 순서대로 실행 (여러 번 실행해도 안전)
-   `supabase/setup.sql` → `supabase/member.sql` → `supabase/teams.sql` → `supabase/matching.sql` → `supabase/kits.sql` → `supabase/extras.sql`
+   `supabase/setup.sql` → `supabase/member.sql` → `supabase/teams.sql` → `supabase/matching.sql` → `supabase/kits.sql` → `supabase/extras.sql` → `supabase/geo.sql`
 2. **첫 임원 지정**: 본인 카카오로 앱 로그인 → 가입 신청 →
    다른 브라우저(또는 로그아웃 후)에서 `fcpassione`로 로그인 → 관리 → 회원 관리 → 승인 → **임원으로 지정**
 3. **푸시 알림** (선택)

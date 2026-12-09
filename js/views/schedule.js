@@ -12,6 +12,7 @@ import { remote } from '../remote.js';
 import { voteBlock, bindVotes } from './vote.js';
 import { renderMemberSchedule } from './schedule-member.js';
 import { weatherSlot, fillWeather } from '../weather.js';
+import { autoLocate, searchPlace, setGeo } from '../place.js';
 
 // 응답한 사람 이름 { yes: [...], maybe: [...], no: [...] }
 function attNames(att = {}, members) {
@@ -71,6 +72,18 @@ export function renderSchedule(app) {
       </div>`;
   };
 
+  // 경기 장소 위치 (날씨 예보 기준). 자동으로 찾은 곳이 틀리면 바꾸기
+  const geoLine = (m) => {
+    const q = (m.place || '').trim();
+    if (!q || m.status === 'cancelled') return '';
+    const g = m.geo?.q === q ? m.geo : null;
+    const text = g?.lat ? `${g.name} · ${g.addr}` : g?.none ? '지도에서 못 찾음 → 연고지 날씨' : '장소 위치 찾는 중…';
+    return `
+      <div class="meta geo-line">🗺️ ${escapeHtml(text)}
+        <button class="linkbtn" data-geo="${m.id}">위치 바꾸기</button></div>
+      <div class="geo-list" data-geo-list="${m.id}"></div>`;
+  };
+
   const card = (m, withVote = false) => {
     const st = m.status && m.status !== 'planned' ? m.status : '';
     return `
@@ -83,7 +96,7 @@ export function renderSchedule(app) {
         <div class="title">${escapeHtml(matchLabel(m))}</div>
         <div class="meta">📍 ${escapeHtml(m.place || '장소 미정')}${m.meet ? ` · 집합 ${escapeHtml(m.meet)}` : ''}${m.uniform ? ` · 👕 ${escapeHtml(m.uniform)}` : ''}</div>
         ${m.result ? `<div class="meta">결과 ${m.result.us} : ${m.result.them}${m.record?.goals?.length ? ' · ' + escapeHtml(scorerLines(m.record, s.members, 3).join(', ')) : ''}</div>` : ''}
-        ${withVote ? weatherSlot(m, me.team.region) : ''}
+        ${withVote ? weatherSlot(m, me.team.region) + geoLine(m) : ''}
         ${withVote ? kitBlock(m) : ''}
         ${withVote ? voteBlock(m, { names: attNames(s.attendance[m.id], s.members), mine: s.attendance[m.id]?.[me.memberId], canVote: !!me.memberId }) : ''}
         <div class="row" style="margin-top:8px">
@@ -161,6 +174,26 @@ export function renderSchedule(app) {
 
   // 임원 본인의 참석 응답 (명단과 연결된 카카오 계정)
   fillWeather(app);
+  // 장소 좌표가 없는 다가오는 경기 → 카카오 장소 검색으로 자동 지정 후 다시 그림 (화면을 떠났으면 그리지 않음)
+  autoLocate(upcoming).then((changed) => { if (changed && app.querySelector('#match-form')) renderSchedule(app); });
+  app.querySelectorAll('[data-geo]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const m = s.matches.find((x) => x.id === b.dataset.geo);
+      const q = prompt('지도에서 찾을 장소 이름 (예: 성내유수지 축구장)', m.geo?.name || m.place)?.trim();
+      if (!q) return;
+      const box = app.querySelector(`[data-geo-list="${m.id}"]`);
+      box.innerHTML = '<p class="meta">찾는 중…</p>';
+      try {
+        const places = await searchPlace(q);
+        box.innerHTML = places.map((p, i) => `
+          <button class="ghost geo-pick" data-i="${i}"><b>${escapeHtml(p.name)}</b><br><span class="meta">${escapeHtml(p.addr)}</span></button>`).join('')
+          || '<p class="meta">찾지 못했습니다. 다른 이름으로 찾아 보세요.</p>';
+        box.querySelectorAll('[data-i]').forEach((x) => x.addEventListener('click', () => {
+          setGeo(m.id, { q: (m.place || '').trim(), ...places[+x.dataset.i] });
+          renderSchedule(app);
+        }));
+      } catch (e) { box.innerHTML = `<p class="error">${escapeHtml(e.message)}</p>`; }
+    }));
   bindVotes(app, async (matchId, v) => {
     store.update((st) => { (st.attendance[matchId] ||= {})[me.memberId] = v; });
     renderSchedule(app);

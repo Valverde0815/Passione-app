@@ -7,9 +7,11 @@
 //   match_request  매칭 신청 → 글 올린 팀 임원들                        (신청한 팀 임원 + team_id, request_id)
 //   match_decided  수락/거절 → 신청한 팀 임원들, 수락이면 두 팀 회원에게 새 일정 알림 (글 올린 팀 임원 + team_id, request_id)
 //   dues_remind    총무가 고른 미납 회원에게 회비 안내 (그 팀 임원 + team_id, year, member_ids)
+//   place_search   (알림 아님) 경기 장소 이름 → 카카오 장소 검색 결과 좌표 (그 팀 임원 + team_id, query, near)
 //             (헤더 x-cron-secret 이 Secrets의 CRON_SECRET 과 같아야 함)
 //
 // 필요한 Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET  (값: private/ 폴더)
+//                 KAKAO_REST_KEY (카카오 REST API 키, 장소 검색용)
 // SUPABASE_URL · SUPABASE_ANON_KEY · SUPABASE_SERVICE_ROLE_KEY 는 Supabase가 자동으로 넣어 줌
 import webpush from 'npm:web-push@3.6.7';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
@@ -111,6 +113,7 @@ Deno.serve(async (req) => {
     if (error || !isOfficer) return json({ error: '이 팀의 임원만 알림을 보낼 수 있습니다.' }, 403);
   }
 
+  if (action === 'place_search') return placeSearch(input);
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   if (action === 'match_request' || action === 'match_decided') {
     try { return json({ action, ...(await matching(admin, action, team, String(input.request_id ?? ''))) }); }
@@ -240,4 +243,28 @@ async function matching(admin: SupabaseClient, action: string, team: string, req
     }
   }
   return deliver(admin, outbox);
+}
+
+// ── 경기 장소 검색 (카카오 로컬 키워드 검색) ──
+async function placeSearch(input: Record<string, unknown>) {
+  const key = Deno.env.get('KAKAO_REST_KEY');
+  if (!key) return json({ error: '장소 검색 키(KAKAO_REST_KEY)가 Secrets에 없습니다.' }, 500);
+  const q = String(input.query ?? '').trim().slice(0, 60);
+  if (!q) return json({ places: [] });
+  const u = new URL('https://dapi.kakao.com/v2/local/search/keyword.json');
+  u.searchParams.set('query', q);
+  u.searchParams.set('size', '5');
+  const near = Array.isArray(input.near) ? input.near.map(Number) : [];
+  if (near.length === 2 && near.every(Number.isFinite)) { // 팀 연고지 가까운 곳을 먼저
+    u.searchParams.set('y', String(near[0]));
+    u.searchParams.set('x', String(near[1]));
+  }
+  const r = await fetch(u, { headers: { Authorization: `KakaoAK ${key}` } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) return json({ error: `카카오 장소 검색 오류: ${d.message ?? d.msg ?? r.status}` }, 502);
+  return json({
+    places: (d.documents ?? []).map((p: Record<string, string>) => ({
+      name: p.place_name, addr: p.road_address_name || p.address_name, lat: +p.y, lng: +p.x,
+    })),
+  });
 }

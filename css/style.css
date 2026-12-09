@@ -187,3 +187,8 @@ button.apple { background: #000; color: #fff; padding: 14px; font-size: 16px; }
 .stat-table th, .stat-table td { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .stat-table td:first-child, .stat-table th:first-child { text-align: left; }
 .tabbar a span { white-space: nowrap; }
+.geo-line { margin-top: 4px; font-size: 12px; }
+.linkbtn { background: none; border: 0; padding: 0 0 0 4px; color: var(--red); font-size: 12px; text-decoration: underline; width: auto; }
+.geo-list { display: grid; gap: 6px; margin-top: 6px; }
+.geo-list:empty { display: none; }
+.geo-pick { text-align: left; font-size: 13px; }
