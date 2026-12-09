@@ -1,7 +1,8 @@
 // 내 정보: 계정 상태, 푸시 알림 켜기/끄기, 아이폰 홈 화면 추가 안내
 import { me } from '../me.js';
 import { remote } from '../remote.js';
-import { escapeHtml } from '../store.js';
+import { escapeHtml, activeMembers } from '../store.js';
+import { setMe } from '../me.js';
 import { pushState, enablePush, disablePush, isIOS } from '../push.js';
 
 const ROLE = { officer: '임원', member: '회원' };
@@ -30,6 +31,17 @@ export async function renderMe(app) {
         <span class="badge ${me.officer ? 'red' : ''}">${ROLE[me.role] || ''}</span></div>
       <div class="meta">${me.kakao ? '카카오 로그인' : '아이디 로그인 (비상용)'}${me.memberId ? ' · 명단 연결됨' : ' · 명단 미연결 (참석 응답 불가)'}</div>
     </div>
+    ${me.officer && !me.memberId && remote.enabled ? `
+      <h2>명단에서 나 선택</h2>
+      <div class="card" style="display:grid;gap:8px">
+        <p class="meta">명단과 연결해야 일정 탭에서 참석 응답을 할 수 있습니다.</p>
+        <select id="link-select">
+          <option value="">명단에서 선택…</option>
+          ${activeMembers().slice().sort((a, b) => a.name.localeCompare(b.name, 'ko')).map((m) => `
+            <option value="${m.id}">${m.number !== '' && m.number != null ? `#${m.number} ` : ''}${escapeHtml(m.name)}</option>`).join('')}
+        </select>
+        <button id="link-me">연결하기</button>
+      </div>` : ''}
     <h2>알림</h2>
     <div class="card">${push}<p class="meta" id="msg"></p></div>
     ${!isIOS() && state !== 'ios-install' ? `
@@ -40,6 +52,15 @@ export async function renderMe(app) {
     <button class="ghost" id="logout2" style="width:100%;margin-top:12px">로그아웃</button>
   `;
   const msg = app.querySelector('#msg');
+  app.querySelector('#link-me')?.addEventListener('click', async () => {
+    const id = app.querySelector('#link-select').value;
+    if (!id) return alert('명단에서 본인을 선택해 주세요.');
+    try {
+      await remote.rpc('link_me', { p_member: id });
+      setMe(await remote.rpc('my_role'));
+      renderMe(app);
+    } catch (x) { alert(`연결하지 못했습니다: ${x.message}`); }
+  });
   app.querySelector('#push-on')?.addEventListener('click', async (e) => {
     e.target.disabled = true;
     msg.textContent = '설정 중…';

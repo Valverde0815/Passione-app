@@ -265,3 +265,18 @@ revoke execute on function is_officer(), is_member(), my_role(), request_join(te
 grant execute on function is_officer(), is_member(), my_role(), request_join(text, text),
   member_schedule(), vote_attendance(text, text), vote_poll(uuid, int[]), poll_board(), save_push(text, text, text)
   to authenticated;
+
+-- ───────── 8) 임원 본인을 명단과 연결 (내 정보 화면) ─────────
+-- 가입 신청 없이 임원이 된 계정(아이디 계정과 합쳐진 카카오 계정 등)이 참석 투표를 할 수 있게
+create or replace function link_me(p_member text) returns void
+language plpgsql security definer set search_path = public as $$
+declare meta jsonb := auth.jwt() -> 'user_metadata';
+begin
+  if not is_officer() then raise exception '임원만 사용할 수 있습니다'; end if;
+  if member_name(p_member) is null then raise exception '명단에 없는 회원입니다'; end if;
+  insert into profiles (id, kakao_name, req_name, member_id, role)
+  values (auth.uid(), coalesce(meta ->> 'name', meta ->> 'full_name', meta ->> 'nickname'), member_name(p_member), p_member, 'officer')
+  on conflict (id) do update set member_id = excluded.member_id, role = 'officer', updated_at = now();
+end $$;
+revoke execute on function link_me(text) from public, anon;
+grant execute on function link_me(text) to authenticated;
