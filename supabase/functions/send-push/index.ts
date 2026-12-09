@@ -4,6 +4,8 @@
 //   custom    임원이 직접 보내는 알림 → 그 팀 승인된 회원 전체      (그 팀 임원 로그인 + team_id)
 //   new_match 새 일정 등록 → 그 경기에 아직 응답 안 한 회원          (그 팀 임원 로그인 + team_id)
 //   nightly   매일 밤 10시 (pg_cron) → 모든 팀: 다가오는 경기 미응답자 + 내일 경기 '미정'인 사람
+//   match_request  매칭 신청 → 글 올린 팀 임원들                        (신청한 팀 임원 + team_id, request_id)
+//   match_decided  수락/거절 → 신청한 팀 임원들, 수락이면 두 팀 회원에게 새 일정 알림 (글 올린 팀 임원 + team_id, request_id)
 //             (헤더 x-cron-secret 이 Secrets의 CRON_SECRET 과 같아야 함)
 //
 // 필요한 Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET  (값: private/ 폴더)
@@ -109,6 +111,10 @@ Deno.serve(async (req) => {
   }
 
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  if (action === 'match_request' || action === 'match_decided') {
+    try { return json({ action, ...(await matching(admin, action, team, String(input.request_id ?? ''))) }); }
+    catch (e) { console.error(e); return json({ error: (e as Error).message }, 500); }
+  }
   try {
     const outbox = new Map<string, Payload[]>();
     const { data: teamRows } = action === 'nightly'
@@ -171,3 +177,48 @@ Deno.serve(async (req) => {
     return json({ error: (e as Error).message }, 500);
   }
 });
+
+// ── 매칭 알림 ──
+async function matching(admin: SupabaseClient, action: string, team: string, requestId: string) {
+  const { data: r } = await admin.from('match_requests').select('id, post_id, team_id, status').eq('id', requestId).single();
+  if (!r) throw new Error('신청을 찾을 수 없습니다.');
+  const { data: p } = await admin.from('match_posts').select('*').eq('id', r.post_id).single();
+  if (!p) throw new Error('매칭글을 찾을 수 없습니다.');
+  // 요청한 사람이 해당 쪽 팀의 임원인지(위에서 is_team_officer로 확인한 team)와 맞는지
+  if (action === 'match_request' && r.team_id !== team) throw new Error('forbidden');
+  if (action === 'match_decided' && p.team_id !== team) throw new Error('forbidden');
+
+  const { data: teams } = await admin.from('teams').select('id, name').in('id', [p.team_id, r.team_id]);
+  const nameOf = (id: string) => teams?.find((t) => t.id === id)?.name ?? '상대 팀';
+  const when = label({ id: '', date: p.date, time: p.time, type: '친선', opponent: '' }).replace(/ vs .*$/, '');
+  const outbox = new Map<string, Payload[]>();
+  const officersOf = async (id: string) =>
+    ((await admin.from('team_members').select('user_id').eq('team_id', id).eq('role', 'officer')).data ?? []).map((x) => x.user_id);
+  const to = (users: string[], teamId: string, p0: Payload) =>
+    users.forEach((u) => addTo(outbox, u, { ...p0, title: `[${nameOf(teamId)}] ${p0.title}`, url: `?team=${teamId}${p0.url}` }));
+
+  if (action === 'match_request') {
+    to(await officersOf(p.team_id), p.team_id, {
+      title: `🤝 ${nameOf(r.team_id)} 팀이 경기를 신청했어요`, body: `${when} ${p.place || p.region} — 매칭 탭에서 수락/거절`,
+      url: '#/matching', tag: `req-${r.id}`,
+    });
+  } else if (r.status === 'declined') {
+    to(await officersOf(r.team_id), r.team_id, {
+      title: '매칭 신청이 거절됐어요', body: `${nameOf(p.team_id)} · ${when}`, url: '#/matching', tag: `req-${r.id}`,
+    });
+  } else if (r.status === 'accepted') {
+    to(await officersOf(r.team_id), r.team_id, {
+      title: `🤝 매칭 성사! vs ${nameOf(p.team_id)}`, body: `${when} — 일정에 추가됐어요. 매칭 탭에서 연락처 확인`,
+      url: '#/matching', tag: `req-${r.id}`,
+    });
+    // 두 팀 회원 모두에게 새 일정 알림 (참석 응답 요청)
+    for (const [mine, other] of [[p.team_id, r.team_id], [r.team_id, p.team_id]]) {
+      const { data: tm } = await admin.from('team_members').select('user_id').eq('team_id', mine).in('role', ['member', 'officer']);
+      to((tm ?? []).map((x) => x.user_id), mine, {
+        title: `📅 새 일정: ${when} vs ${nameOf(other)}`, body: `${p.place ? `📍 ${p.place}\n` : ''}참석 여부를 알려 주세요!`,
+        url: '#/schedule', tag: `match-${p.id}`,
+      });
+    }
+  }
+  return deliver(admin, outbox);
+}

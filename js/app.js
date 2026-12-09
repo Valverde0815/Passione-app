@@ -5,6 +5,7 @@ import { renderMe } from './views/me.js';
 import { renderAdmin } from './views/admin.js';
 import { renderMembers } from './views/members.js';
 import { renderPushAdmin } from './views/push-admin.js';
+import { renderMatching } from './views/matching.js';
 import { renderAttendance } from './views/attendance.js';
 import { renderInsta } from './views/insta.js';
 import { renderDues } from './views/dues.js';
@@ -21,7 +22,7 @@ import { renderTeamSettings } from './views/team-settings.js';
 const MEMBER_ROUTES = { schedule: renderSchedule, notices: renderNotices, me: renderMe, teams: (app) => renderTeamFinder(app) };
 const OFFICER_ROUTES = {
   admin: renderAdmin, members: renderMembers, push: renderPushAdmin, attendance: renderAttendance,
-  dues: renderDues, insta: renderInsta, match: renderMatch, team: renderTeamSettings,
+  dues: renderDues, insta: renderInsta, match: renderMatch, team: renderTeamSettings, matching: renderMatching,
 };
 // 탭에 없는 화면은 어느 탭에 속하는지
 const PARENT = { match: 'schedule', attendance: 'admin', dues: 'admin', insta: 'admin', members: 'admin', push: 'admin', team: 'admin', teams: 'me' };
@@ -29,6 +30,7 @@ const PARENT = { match: 'schedule', attendance: 'admin', dues: 'admin', insta: '
 const TABS = [
   ['schedule', '📅', '일정'],
   ['notices', '📢', '공지'],
+  ['matching', '🤝', '매칭', true],
   ['admin', '🛠️', '관리', true],
   ['me', '👤', '내 정보'],
 ];
