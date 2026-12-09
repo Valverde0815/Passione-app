@@ -3,6 +3,9 @@
 import { store, escapeHtml, activeMembers } from '../store.js';
 import { duesMsg } from '../messages.js';
 import { shareText } from '../share.js';
+import { remote } from '../remote.js';
+import { me } from '../me.js';
+import { sendPush } from '../push.js';
 
 const STATUS = { paid: '납부 완료', unpaid: '미납', exempt: '면제' };
 const thisYear = () => String(new Date().getFullYear());
@@ -41,6 +44,19 @@ export function renderDues(app, year = thisYear()) {
     </div>
     <button id="share" style="width:100%">💬 회비 안내 카톡 보내기 (미납자)</button>
 
+    ${remote.enabled && by('unpaid').length ? `
+      <h2>🔔 미납자에게 앱 알림</h2>
+      <div class="card" id="remind">
+        <p class="meta">알림을 보낼 사람을 고르세요. 금액·기한·계좌가 함께 갑니다.</p>
+        <label class="check"><input type="checkbox" id="remind-all" checked /> 전체 선택</label>
+        ${by('unpaid').map((mb) => `
+          <label class="check remind-row"><input type="checkbox" data-remind="${mb.id}" checked />
+            ${mb.number != null && mb.number !== '' ? `#${mb.number} ` : ''}${escapeHtml(mb.name)}
+            <span class="meta" data-app="${mb.id}"></span></label>`).join('')}
+        <button id="remind-send" style="width:100%;margin-top:8px">선택한 사람에게 알림 보내기</button>
+        <p class="meta" id="remind-msg"></p>
+      </div>` : ''}
+
     <h2>회비 설정</h2>
     <form class="card" id="dues-form">
       <div class="row">
@@ -78,6 +94,39 @@ export function renderDues(app, year = thisYear()) {
 
   app.querySelector('#share').addEventListener('click', () =>
     shareText(duesMsg(year, d, by('unpaid').map((mb) => mb.name))));
+
+  // 미납자 알림: 앱에 가입해 명단과 연결된 사람만 받을 수 있음
+  const remind = app.querySelector('#remind');
+  if (remind) {
+    const boxes = [...remind.querySelectorAll('[data-remind]')];
+    const sendBtn = remind.querySelector('#remind-send');
+    const count = () => { sendBtn.textContent = `선택한 ${boxes.filter((b) => b.checked && !b.disabled).length}명에게 알림 보내기`; };
+    remind.querySelector('#remind-all').addEventListener('change', (e) => { boxes.forEach((b) => { if (!b.disabled) b.checked = e.target.checked; }); count(); });
+    boxes.forEach((b) => b.addEventListener('change', count));
+    count();
+    remote.from('team_members').select('member_id').eq('team_id', me.team.id).in('role', ['member', 'officer'])
+      .then(({ data }) => {
+        const linked = new Set((data || []).map((x) => x.member_id).filter(Boolean));
+        boxes.forEach((b) => {
+          if (linked.has(b.dataset.remind)) return;
+          b.checked = false; b.disabled = true;
+          remind.querySelector(`[data-app="${b.dataset.remind}"]`).textContent = '· 앱 미가입 (카톡으로)';
+        });
+        count();
+      });
+    sendBtn.addEventListener('click', async () => {
+      const ids = boxes.filter((b) => b.checked && !b.disabled).map((b) => b.dataset.remind);
+      if (!ids.length) { alert('알림 받을 사람을 골라 주세요.'); return; }
+      if (!confirm(`${year}년 회비 안내 알림을 ${ids.length}명에게 보낼까요?`)) return;
+      sendBtn.disabled = true;
+      await store.flush(); // 방금 바꾼 납부 상태가 저장된 뒤에 보냄
+      const r = await sendPush({ action: 'dues_remind', team_id: me.team.id, year, member_ids: ids });
+      sendBtn.disabled = false;
+      remind.querySelector('#remind-msg').textContent = r.error
+        ? `보내지 못했습니다: ${r.error}`
+        : `✅ ${r.users}명에게 보냈습니다.${r.linked > r.users ? ` (${r.linked - r.users}명은 앱 알림을 꺼 둬서 못 받음 → 카톡으로)` : ''}`;
+    });
+  }
 
   app.querySelector('#dues-form').addEventListener('submit', (e) => {
     e.preventDefault();

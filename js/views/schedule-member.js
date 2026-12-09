@@ -5,6 +5,7 @@ import { me } from '../me.js';
 import { voteBlock, bindVotes } from './vote.js';
 import { recordList } from './record.js';
 import { cleanName } from '../players.js';
+import { weatherSlot, fillWeather } from '../weather.js';
 
 export async function renderMemberSchedule(app) {
   if (!app.querySelector('.schedule-member')) app.innerHTML = '<p class="empty">불러오는 중…</p>';
@@ -33,6 +34,7 @@ export async function renderMemberSchedule(app) {
         <div class="title">${escapeHtml(matchLabel(m))}</div>
         <div class="meta">📍 ${escapeHtml(m.place || '장소 미정')}${m.meet ? ` · 집합 ${escapeHtml(m.meet)}` : ''}${m.uniform ? ` · 👕 ${escapeHtml(m.uniform)}` : ''}${m.opp_uniform ? ` (상대 ${escapeHtml(m.opp_uniform)})` : ''}</div>
         ${m.result ? `<div class="meta">결과 <b>${m.result.us} : ${m.result.them}</b></div>` : ''}
+        ${weatherSlot(m, me.team.region)}
         ${voteBlock(m, { names: m.att, mine: m.mine, canVote: !!data.me })}
       </div>`;
   };
@@ -45,6 +47,7 @@ export async function renderMemberSchedule(app) {
       ${recordList(past)}
     </div>`;
 
+  fillWeather(app);
   bindVotes(app, async (matchId, v) => {
     await remote.rpc('vote_attendance', { p_team: me.team.id, p_match: matchId, p_status: v });
     renderMemberSchedule(app);

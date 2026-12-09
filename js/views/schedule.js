@@ -11,6 +11,7 @@ import { me } from '../me.js';
 import { remote } from '../remote.js';
 import { voteBlock, bindVotes } from './vote.js';
 import { renderMemberSchedule } from './schedule-member.js';
+import { weatherSlot, fillWeather } from '../weather.js';
 
 // 응답한 사람 이름 { yes: [...], maybe: [...], no: [...] }
 function attNames(att = {}, members) {
@@ -82,6 +83,7 @@ export function renderSchedule(app) {
         <div class="title">${escapeHtml(matchLabel(m))}</div>
         <div class="meta">📍 ${escapeHtml(m.place || '장소 미정')}${m.meet ? ` · 집합 ${escapeHtml(m.meet)}` : ''}${m.uniform ? ` · 👕 ${escapeHtml(m.uniform)}` : ''}</div>
         ${m.result ? `<div class="meta">결과 ${m.result.us} : ${m.result.them}${m.record?.goals?.length ? ' · ' + escapeHtml(scorerLines(m.record, s.members, 3).join(', ')) : ''}</div>` : ''}
+        ${withVote ? weatherSlot(m, me.team.region) : ''}
         ${withVote ? kitBlock(m) : ''}
         ${withVote ? voteBlock(m, { names: attNames(s.attendance[m.id], s.members), mine: s.attendance[m.id]?.[me.memberId], canVote: !!me.memberId }) : ''}
         <div class="row" style="margin-top:8px">
@@ -158,6 +160,7 @@ export function renderSchedule(app) {
     }));
 
   // 임원 본인의 참석 응답 (명단과 연결된 카카오 계정)
+  fillWeather(app);
   bindVotes(app, async (matchId, v) => {
     store.update((st) => { (st.attendance[matchId] ||= {})[me.memberId] = v; });
     renderSchedule(app);

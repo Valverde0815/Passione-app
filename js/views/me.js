@@ -2,10 +2,30 @@
 import { me } from '../me.js';
 import { remote } from '../remote.js';
 import { escapeHtml, activeMembers } from '../store.js';
+import { copyText } from '../share.js';
 import { switchTeam } from './teams.js';
 import { pushState, enablePush, disablePush, isIOS } from '../push.js';
 
 const ROLE = { officer: '임원', member: '회원' };
+const DUES = { paid: '✅ 납부 완료', exempt: '🙏 면제', unpaid: '❌ 미납' };
+
+// 내 회비 (회비 알림을 누르면 이 화면으로 옴)
+async function showMyDues(box) {
+  const d = await remote.rpc('my_dues', { p_team: me.team.id }).catch(() => null);
+  if (!d) return;
+  const due = /^\d{4}-\d{2}-\d{2}$/.test(d.deadline || '') ? `${+d.deadline.slice(5, 7)}월 ${+d.deadline.slice(8, 10)}일까지` : '';
+  box.innerHTML = `
+    <h2>내 회비</h2>
+    <div class="card">
+      <div class="title">${d.year}년 회비 · ${DUES[d.status] || DUES.unpaid}</div>
+      ${d.status === 'unpaid' ? `
+        <div class="meta">${[d.amount ? `${Number(d.amount).toLocaleString('ko-KR')}원` : '', due].filter(Boolean).join(' · ')}</div>
+        ${d.account ? `<div class="contact">🏦 ${escapeHtml(d.account)}</div>
+          <button class="ghost" id="copy-account" style="margin-top:8px">계좌 복사</button>` : ''}
+        <p class="meta" style="margin-top:6px">입금한 뒤 총무에게 알려 주세요. 총무가 확인하면 납부 완료로 바뀝니다.</p>` : ''}
+    </div>`;
+  box.querySelector('#copy-account')?.addEventListener('click', () => copyText(d.account));
+}
 
 export async function renderMe(app) {
   const state = remote.enabled ? await pushState().catch(() => 'unsupported') : 'unsupported';
@@ -31,6 +51,7 @@ export async function renderMe(app) {
         <span class="badge ${me.officer ? 'red' : ''}">${escapeHtml(me.team?.name || '')} ${ROLE[me.role] || ''}</span></div>
       <div class="meta">${me.kakao ? '카카오 로그인' : '아이디 로그인 (비상용)'}${me.memberId ? ' · 명단 연결됨' : ' · 명단 미연결 (참석 응답 불가)'}</div>
     </div>
+    <div id="my-dues"></div>
     <h2>내 팀</h2>
     <div class="card">
       ${me.teams.map((t) => `
@@ -87,6 +108,7 @@ export async function renderMe(app) {
     try { await disablePush(); renderMe(app); } catch (x) { msg.textContent = `알림을 끄지 못했습니다: ${x.message}`; }
   });
   app.querySelector('#logout2').addEventListener('click', () => document.getElementById('logout').click());
+  if (remote.enabled && me.memberId) showMyDues(app.querySelector('#my-dues'));
   app.querySelectorAll('[data-switch]').forEach((b) => b.addEventListener('click', () => switchTeam(b.dataset.switch)));
   app.querySelector('#leave')?.addEventListener('click', async () => {
     if (!confirm(`${me.team.name}에서 나갈까요? 다시 들어오려면 가입 신청부터 해야 합니다.`)) return;

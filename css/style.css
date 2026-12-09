@@ -165,3 +165,25 @@ button.apple { background: #000; color: #fff; padding: 14px; font-size: 16px; }
 .kit-btns button { padding: 6px 12px; font-size: 14px; }
 .warn-box { background: #fff3cd; border-radius: 8px; padding: 10px 12px; font-size: 14px; }
 .region-picker select { min-width: 0; }
+
+/* ── 날씨 ── */
+.weather { margin-top: 6px; }
+.weather:empty { display: none; }
+.wx-where { font-size: 11px; opacity: .7; }
+
+/* ── 회비 알림 ── */
+.remind-row { display: block; padding: 6px 0; border-top: 1px solid var(--line); }
+
+/* ── 기록 ── */
+.stat-grid { display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; margin: 10px 0; }
+.stat-grid b { display: block; font-size: 22px; }
+.stat-grid span { font-size: 11px; color: var(--muted); }
+.boards { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.board .title { margin-bottom: 6px; }
+.board-row { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; padding: 3px 0; }
+.board-row.me, .stat-table tr.me { color: var(--red); font-weight: 700; }
+.table-wrap { overflow-x: auto; padding: 8px; }
+.stat-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.stat-table th, .stat-table td { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.stat-table td:first-child, .stat-table th:first-child { text-align: left; }
+.tabbar a span { white-space: nowrap; }

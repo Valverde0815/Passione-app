@@ -53,6 +53,7 @@ begin
            'id', mid, 'date', to_char(p_post.date, 'YYYY-MM-DD'), 'time', p_post.time, 'end', p_post.end_time,
            'meet', '', 'type', '친선', 'round', '', 'opponent', p_opponent,
            'place', case when p_post.place <> '' then p_post.place else p_post.region end,
+           'region', p_post.region,
            'uniform', '', 'status', 'planned', 'matchPost', p_post.id)),
          version = version + 1, updated_at = now()
    where team_id = p_team and key = 'matches';

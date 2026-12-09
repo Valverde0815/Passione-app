@@ -6,6 +6,7 @@
 //   nightly   매일 밤 10시 (pg_cron) → 모든 팀: 다가오는 경기 미응답자 + 내일 경기 '미정'인 사람
 //   match_request  매칭 신청 → 글 올린 팀 임원들                        (신청한 팀 임원 + team_id, request_id)
 //   match_decided  수락/거절 → 신청한 팀 임원들, 수락이면 두 팀 회원에게 새 일정 알림 (글 올린 팀 임원 + team_id, request_id)
+//   dues_remind    총무가 고른 미납 회원에게 회비 안내 (그 팀 임원 + team_id, year, member_ids)
 //             (헤더 x-cron-secret 이 Secrets의 CRON_SECRET 과 같아야 함)
 //
 // 필요한 Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET  (값: private/ 폴더)
@@ -117,6 +118,7 @@ Deno.serve(async (req) => {
   }
   try {
     const outbox = new Map<string, Payload[]>();
+    const extra: Record<string, unknown> = {};
     const { data: teamRows } = action === 'nightly'
       ? await admin.from('teams').select('id, name')
       : await admin.from('teams').select('id, name').eq('id', team);
@@ -166,12 +168,29 @@ Deno.serve(async (req) => {
             url: '#/schedule', tag: `maybe-${m.id}`,
           }));
       }
+    } else if (action === 'dues_remind') {
+      const ids = new Set((Array.isArray(input.member_ids) ? input.member_ids : []).map(String));
+      if (!ids.size) return json({ error: '알림 받을 회원을 골라 주세요.' }, 400);
+      const year = /^\d{4}$/.test(String(input.year)) ? String(input.year) : kstDate().slice(0, 4);
+      const { data: row } = await admin.from('club_data').select('data').eq('team_id', t.id).eq('key', 'dues').maybeSingle();
+      const dues = row?.data ?? {};
+      const paid = dues.years?.[year] ?? {}; // 납부 완료·면제는 빼고 보냄
+      const deadline = /^\d{4}-\d{2}-\d{2}$/.test(dues.deadline ?? '') ? `${+dues.deadline.slice(5, 7)}월 ${+dues.deadline.slice(8, 10)}일까지` : '';
+      const info = [dues.amount ? `${Number(dues.amount).toLocaleString('ko-KR')}원` : '', deadline].filter(Boolean).join(' · ');
+      const p = {
+        title: `💰 ${year}년 회비 납부 안내`,
+        body: [info, dues.account ? `입금: ${dues.account}` : '', '이미 내셨다면 총무에게 알려 주세요 🙏'].filter(Boolean).join('\n'),
+        url: '#/me', tag: `dues-${year}`,
+      };
+      const targets = people.filter((u) => ids.has(u.member_id) && !paid[u.member_id]);
+      targets.forEach((u) => add(outbox, u.id, p));
+      extra.linked = targets.length; // 고른 사람 중 앱에 가입·명단 연결된 사람
     } else {
       return json({ error: `알 수 없는 action: ${action}` }, 400);
     }
     }
 
-    return json({ action, ...(await deliver(admin, outbox)) });
+    return json({ action, ...extra, ...(await deliver(admin, outbox)) });
   } catch (e) {
     console.error(e);
     return json({ error: (e as Error).message }, 500);
