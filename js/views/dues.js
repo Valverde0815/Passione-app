@@ -1,62 +1,89 @@
-import { store, escapeHtml } from '../store.js';
+// 회비: 1년에 한 번. 회원별 납부 완료 / 미납 / 면제(사유)
+// 데이터: dues.years['2026'][회원id] = { status: 'paid' | 'exempt', reason }  (없으면 미납)
+import { store, escapeHtml, activeMembers } from '../store.js';
 import { duesMsg } from '../messages.js';
 import { shareText } from '../share.js';
 
-const thisMonth = () => new Date().toISOString().slice(0, 7);
+const STATUS = { paid: '납부 완료', unpaid: '미납', exempt: '면제' };
+const thisYear = () => String(new Date().getFullYear());
 
-export function renderDues(app, month = thisMonth()) {
+export function renderDues(app, year = thisYear()) {
   const s = store.get();
   const d = s.dues;
-  const paid = d.paid[month] || {};
-  const unpaid = s.members.filter((mb) => !paid[mb.id]);
+  const rec = d.years?.[year] || {};
+  const members = activeMembers();
+  const statusOf = (mb) => rec[mb.id]?.status || 'unpaid';
+  const by = (st) => members.filter((mb) => statusOf(mb) === st);
+  const years = [...new Set([...Object.keys(d.years || {}), thisYear(), String(+thisYear() + 1)])].sort().reverse();
 
   app.innerHTML = `
     <h2>회비</h2>
-    <input type="month" id="month" value="${month}" style="width:100%" />
-    <p class="summary">납부 <b>${s.members.length - unpaid.length}</b> / ${s.members.length}명
-      · 미납 <b>${unpaid.length}</b>명</p>
+    <select id="year" style="width:100%">
+      ${years.map((y) => `<option value="${y}" ${y === year ? 'selected' : ''}>${y}년 회비</option>`).join('')}
+    </select>
+    <p class="summary">
+      ✅ 납부 완료 <b>${by('paid').length}</b> · ❌ 미납 <b>${by('unpaid').length}</b> · 🙏 면제 <b>${by('exempt').length}</b>
+      / ${members.length}명
+    </p>
     <div class="card">
-      ${s.members.map((mb) => `
-        <div class="att-row">
-          <span>${escapeHtml(mb.name)}</span>
+      ${members.map((mb) => {
+        const st = statusOf(mb);
+        return `
+        <div class="att-row" style="flex-wrap:wrap;gap:6px">
+          <span>${mb.number != null && mb.number !== '' ? `#${mb.number} ` : ''}${escapeHtml(mb.name)}</span>
           <span class="att-btns">
-            <button data-member="${mb.id}" class="${paid[mb.id] ? 'on-yes' : ''}">${paid[mb.id] ? '납부 완료' : '미납'}</button>
+            ${Object.entries(STATUS).map(([k, label]) => `
+              <button data-member="${mb.id}" data-st="${k}" class="${st === k ? `on-${k}` : ''}">${label}</button>`).join('')}
           </span>
-        </div>`).join('') || '<p class="empty">회원이 없습니다. 출석 탭에서 추가하세요.</p>'}
+          ${st === 'exempt' ? `<input data-reason="${mb.id}" value="${escapeHtml(rec[mb.id]?.reason || '')}" placeholder="면제 사유 (예: 군 복무, 유학)" style="flex-basis:100%" />` : ''}
+        </div>`;
+      }).join('') || '<p class="empty">회원이 없습니다.</p>'}
     </div>
-    <button id="share" style="width:100%">💬 회비 안내 카톡 보내기</button>
+    <button id="share" style="width:100%">💬 회비 안내 카톡 보내기 (미납자)</button>
 
     <h2>회비 설정</h2>
     <form class="card" id="dues-form">
       <div class="row">
-        <label>월 회비 <input name="amount" type="number" min="0" step="1000" value="${d.amount}" /></label>
-        <label>기한(매월 n일) <input name="dueDay" type="number" min="1" max="31" value="${d.dueDay}" /></label>
+        <label>연회비 (원) <input name="amount" type="number" min="0" step="1000" value="${d.amount ?? ''}" /></label>
+        <label>납부 기한 <input name="deadline" type="date" value="${d.deadline || ''}" /></label>
       </div>
-      <input name="account" value="${escapeHtml(d.account)}" placeholder="입금 계좌" />
+      <input name="account" value="${escapeHtml(d.account || '')}" placeholder="입금 계좌 (은행 계좌번호 예금주)" />
       <button type="submit" class="ghost">저장</button>
     </form>
   `;
 
-  app.querySelector('#month').addEventListener('change', (e) => renderDues(app, e.target.value || thisMonth()));
+  const rerender = () => renderDues(app, year);
 
-  app.querySelectorAll('[data-member]').forEach((b) =>
+  app.querySelector('#year').addEventListener('change', (e) => renderDues(app, e.target.value));
+
+  app.querySelectorAll('[data-st]').forEach((b) =>
     b.addEventListener('click', () => {
       store.update((st) => {
-        const p = (st.dues.paid[month] ||= {});
-        if (p[b.dataset.member]) delete p[b.dataset.member];
-        else p[b.dataset.member] = true;
+        const y = ((st.dues.years ||= {})[year] ||= {});
+        const id = b.dataset.member;
+        if (b.dataset.st === 'unpaid') delete y[id];
+        else y[id] = { status: b.dataset.st, reason: b.dataset.st === 'exempt' ? (y[id]?.reason || '') : '' };
       });
-      renderDues(app, month);
+      rerender();
+      if (b.dataset.st === 'exempt') app.querySelector(`[data-reason="${b.dataset.member}"]`)?.focus();
+    }));
+
+  app.querySelectorAll('[data-reason]').forEach((el) =>
+    el.addEventListener('change', () => {
+      store.update((st) => {
+        const r = st.dues.years?.[year]?.[el.dataset.reason];
+        if (r) r.reason = el.value.trim();
+      });
     }));
 
   app.querySelector('#share').addEventListener('click', () =>
-    shareText(duesMsg(month, d, unpaid.map((mb) => mb.name))));
+    shareText(duesMsg(year, d, by('unpaid').map((mb) => mb.name))));
 
   app.querySelector('#dues-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    store.update((st) => Object.assign(st.dues, { amount: +f.amount, dueDay: +f.dueDay, account: f.account }));
+    store.update((st) => Object.assign(st.dues, { amount: +f.amount, deadline: f.deadline, account: f.account.trim() }));
     alert('저장했습니다.');
-    renderDues(app, month);
+    rerender();
   });
 }

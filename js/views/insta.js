@@ -1,116 +1,70 @@
-import { store, sortedMatches, nextMatch, formatDate, escapeHtml, matchLabel } from '../store.js';
-import { drawPost } from '../insta/render.js';
-import { matchCaption, noticeCaption } from '../messages.js';
+// 인스타 게시물: 경기를 고르면 예고 · 라인업(리스트형/포메이션) · 결과 이미지를 한꺼번에 만듦
+import { store, sortedMatches, nextMatch, formatDate, escapeHtml, matchLabel, typeLabel } from '../store.js';
+import { drawPost, POSTS } from '../insta/render.js';
+import { matchCaption } from '../messages.js';
 import { shareImages, copyText } from '../share.js';
 
-const KINDS = {
-  result: '경기 결과',
-  lineup: '라인업',
-  preview: '경기 예고',
-  notice: '공지',
-};
-
-// #/insta/<matchId> 로 들어오면 그 경기의 결과 이미지를 바로 보여 줌
-export function renderInsta(app, matchId) {
+// #/insta/<경기ID>
+export function renderInsta(app, param) {
   const s = store.get();
-  const matches = sortedMatches();
+  const matches = sortedMatches().reverse(); // 최근 경기부터
+
+  // 기본 선택: 주소의 경기 → 기록이 있는 가장 최근 지난 경기 → 다음 경기
+  const recent = matches.find((m) => m.result || m.record?.starters?.length);
+  const match = matches.find((m) => m.id === param) || recent || nextMatch() || matches[0];
 
   app.innerHTML = `
-    <h2>인스타 게시물 만들기</h2>
-    <div class="card" style="display:grid;gap:8px">
-      <select id="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
-      <select id="item"></select>
-      <p class="meta" id="hint"></p>
-    </div>
-    <canvas id="cv"></canvas>
-    <div class="row">
-      <button id="share">📸 이 이미지 공유 / 저장</button>
-      <button id="share-set" class="ghost">결과+라인업 2장 한 번에</button>
-    </div>
+    <h2>인스타 게시물</h2>
+    <div id="body"></div>
+  `;
+  const body = app.querySelector('#body');
+
+  if (!match) {
+    body.innerHTML = '<p class="empty">경기가 없습니다. 일정 탭에서 추가하세요.</p>';
+    return;
+  }
+
+  const posts = POSTS.filter((p) => p.ready(match));
+  const missing = POSTS.filter((p) => !p.ready(match));
+  const fileName = (kind) => `passione-${match.date}-${kind}.png`;
+
+  body.innerHTML = `
+    <select id="match" style="width:100%">
+      ${matches.map((m) => `<option value="${m.id}" ${m.id === match.id ? 'selected' : ''}>
+        ${formatDate(m.date)} · ${escapeHtml(typeLabel(m))} ${escapeHtml(matchLabel(m))}${m.result ? ` (${m.result.us}:${m.result.them})` : ''}</option>`).join('')}
+    </select>
+    ${missing.length ? `
+      <p class="meta" style="margin:8px 0">
+        아직 못 만드는 이미지: ${missing.map((p) => `${p.label} (${p.need} 필요)`).join(', ')}
+        — <a href="#/match/${match.id}">편집 · 기록에서 입력</a>
+      </p>` : ''}
+    <button id="share-all" style="width:100%;margin:8px 0">📸 ${posts.length}장 한 번에 공유 / 저장</button>
+
+    ${posts.map((p) => `
+      <div class="card">
+        <div class="row" style="align-items:center;margin-bottom:6px">
+          <b>${p.label}</b>
+          <button class="ghost" data-share="${p.kind}" style="flex:0 0 auto">공유 / 저장</button>
+        </div>
+        <canvas data-kind="${p.kind}"></canvas>
+      </div>`).join('')}
+
     <h2>캡션</h2>
-    <textarea id="caption" class="caption" style="min-height:220px"></textarea>
+    <textarea id="caption" class="caption" style="min-height:260px">${escapeHtml(matchCaption(match, s.members))}</textarea>
     <button id="copy" class="ghost" style="width:100%;margin-top:8px">캡션 복사</button>
   `;
 
-  const kindEl = app.querySelector('#kind');
-  const itemEl = app.querySelector('#item');
-  const hintEl = app.querySelector('#hint');
-  const cv = app.querySelector('#cv');
-  const captionEl = app.querySelector('#caption');
-  const setBtn = app.querySelector('#share-set');
+  body.querySelector('#match').addEventListener('change', (e) => (location.hash = `#/insta/${e.target.value}`));
 
-  const preset = matches.find((m) => m.id === matchId);
-  if (preset) kindEl.value = preset.result ? 'result' : preset.record?.lineup?.some(Boolean) ? 'lineup' : 'preview';
+  const canvases = Object.fromEntries([...body.querySelectorAll('canvas[data-kind]')].map((c) => [c.dataset.kind, c]));
+  const data = { match, members: s.members };
+  Promise.all(posts.map((p) => drawPost(canvases[p.kind], p.kind, data)));
 
-  function options(kind) {
-    if (kind === 'notice') return s.notices.map((n) => [n.id, n.title]);
-    const list = kind === 'result' ? matches.filter((m) => m.result)
-      : kind === 'lineup' ? matches.filter((m) => m.record?.lineup?.some(Boolean))
-      : matches;
-    return list.map((m) => [m.id, `${formatDate(m.date)} · ${matchLabel(m)}`]);
-  }
-
-  function fillItems() {
-    const kind = kindEl.value;
-    const opts = options(kind);
-    itemEl.innerHTML = opts.length
-      ? opts.map(([id, label]) => `<option value="${id}">${escapeHtml(label)}</option>`).join('')
-      : '<option value="">(해당 항목 없음)</option>';
-    if (preset && opts.some(([id]) => id === preset.id)) itemEl.value = preset.id;
-    else if (kind === 'preview' && nextMatch()) itemEl.value = nextMatch().id;
-    else if (kind !== 'notice' && opts.length) itemEl.value = opts[opts.length - 1][0]; // 가장 최근 경기
-    draw();
-  }
-
-  let drawToken = 0;
-  async function draw() {
-    const token = ++drawToken;
-    const kind = kindEl.value;
-    const id = itemEl.value;
-    const match = matches.find((m) => m.id === id);
-    const notice = s.notices.find((n) => n.id === id);
-    setBtn.hidden = !(match?.result && match.record?.lineup?.some(Boolean));
-
-    if (!id) {
-      hintEl.textContent = kind === 'result' || kind === 'lineup'
-        ? '일정 탭에서 경기의 "기록 입력"을 먼저 해 주세요.' : '';
-      cv.width = cv.height = 0;
-      captionEl.value = '';
-      return;
-    }
-    const usedTemplate = await drawPost(cv, kind, { match, notice, members: s.members });
-    if (token !== drawToken) return;
-    hintEl.textContent = usedTemplate
-      ? '고정 틀 사용 중'
-      : `고정 틀 없음 — assets/templates/${kind}.png 를 넣으면 배경으로 사용됩니다.`;
-    captionEl.value = kind === 'notice' ? noticeCaption(notice) : matchCaption(match);
-  }
-
-  kindEl.addEventListener('change', fillItems);
-  itemEl.addEventListener('change', draw);
-
-  const fileName = (kind) => {
-    const m = matches.find((x) => x.id === itemEl.value);
-    return `passione-${m ? m.date : 'notice'}-${kind}.png`;
-  };
-
-  app.querySelector('#share').addEventListener('click', () => {
-    if (!itemEl.value) return;
-    shareImages([{ canvas: cv, filename: fileName(kindEl.value) }], captionEl.value);
-  });
-
-  setBtn.addEventListener('click', async () => {
-    const match = matches.find((m) => m.id === itemEl.value);
-    const images = [];
-    for (const kind of ['result', 'lineup']) {
-      const canvas = document.createElement('canvas');
-      await drawPost(canvas, kind, { match, members: s.members });
-      images.push({ canvas, filename: fileName(kind) });
-    }
-    shareImages(images, captionEl.value);
-  });
-
-  app.querySelector('#copy').addEventListener('click', () => copyText(captionEl.value));
-
-  fillItems();
+  const caption = () => body.querySelector('#caption').value;
+  body.querySelectorAll('[data-share]').forEach((b) =>
+    b.addEventListener('click', () =>
+      shareImages([{ canvas: canvases[b.dataset.share], filename: fileName(b.dataset.share) }], caption())));
+  body.querySelector('#share-all').addEventListener('click', () =>
+    shareImages(posts.map((p) => ({ canvas: canvases[p.kind], filename: fileName(p.kind) })), caption()));
+  body.querySelector('#copy').addEventListener('click', () => copyText(caption()));
 }

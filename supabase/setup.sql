@@ -19,6 +19,11 @@ insert into officers (email) values
 on conflict do nothing;
 
 -- 3) 권한 규칙
+-- 로그인한 사용자(authenticated)에게 테이블 접근 허용 → 실제로 누가 되는지는 아래 정책이 결정
+grant select, insert, update on club_data to authenticated;
+revoke all on club_data from anon;
+revoke all on officers from anon, authenticated;
+
 alter table club_data enable row level security;
 alter table officers  enable row level security;
 

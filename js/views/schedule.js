@@ -1,71 +1,100 @@
-import { store, uid, sortedMatches, formatDate, escapeHtml, matchLabel, today } from '../store.js';
-import { matchMsg, resultMsg } from '../messages.js';
+import {
+  store, sortedMatches, formatDate, escapeHtml, matchLabel, typeLabel, today,
+  MATCH_TYPES, LEAGUE_TYPES, MATCH_STATUS, newMatchId,
+} from '../store.js';
+import { matchNotice, resultMsg } from '../messages.js';
+import { scorerLines } from '../players.js';
 import { shareText } from '../share.js';
 
 export function renderSchedule(app) {
+  const s = store.get();
   const matches = sortedMatches();
   const t = today();
+  const upcoming = matches.filter((m) => m.date >= t);
+  const past = matches.filter((m) => m.date < t).reverse(); // 최근 경기부터
 
-  app.innerHTML = `
-    <h2>경기 일정</h2>
-    ${matches.length ? matches.map((m) => `
-      <div class="card ${m.date < t ? 'past' : ''}">
+  const byYear = {};
+  past.forEach((m) => (byYear[m.date.slice(0, 4)] ||= []).push(m));
+
+  const card = (m) => {
+    const st = m.status && m.status !== 'planned' ? m.status : '';
+    return `
+      <div class="card ${m.status === 'cancelled' ? 'past' : ''}">
         <div class="meta">
-          <span class="badge ${m.type === '훈련' ? '' : 'red'}">${escapeHtml(m.type)}</span>
-          ${formatDate(m.date)} ${escapeHtml(m.time)}
+          <span class="badge ${m.type === '자체전' ? '' : 'red'}">${escapeHtml(typeLabel(m))}</span>
+          ${st ? `<span class="badge status-${st}">${MATCH_STATUS[st]}</span>` : ''}
+          ${formatDate(m.date)} ${escapeHtml(m.time || '')}${m.end ? `~${escapeHtml(m.end)}` : ''}
         </div>
         <div class="title">${escapeHtml(matchLabel(m))}</div>
-        <div class="meta">📍 ${escapeHtml(m.place)}</div>
-        ${m.result ? `<div class="meta">결과: ${m.result.us} : ${m.result.them}${m.record?.goals?.length ? ' · ' + escapeHtml(m.record.goals.map((g) => g.scorer).join(', ')) : ''}</div>` : ''}
+        <div class="meta">📍 ${escapeHtml(m.place || '장소 미정')}${m.meet ? ` · 집합 ${escapeHtml(m.meet)}` : ''}${m.uniform ? ` · 👕 ${escapeHtml(m.uniform)}` : ''}</div>
+        ${m.result ? `<div class="meta">결과 ${m.result.us} : ${m.result.them}${m.record?.goals?.length ? ' · ' + escapeHtml(scorerLines(m.record, s.members, 3).join(', ')) : ''}</div>` : ''}
         <div class="row" style="margin-top:8px">
           <button data-kakao="${m.id}">💬 카톡</button>
-          <button class="ghost" data-att="${m.id}">출석 체크</button>
-          <button class="ghost" data-result="${m.id}">기록 입력</button>
-          <button class="ghost" data-del="${m.id}">삭제</button>
+          <button class="ghost" data-att="${m.id}">출석</button>
+          <button class="ghost" data-edit="${m.id}">편집 · 기록</button>
         </div>
-      </div>`).join('') : '<p class="empty">등록된 일정이 없습니다.</p>'}
+      </div>`;
+  };
 
+  app.innerHTML = `
     <h2>일정 추가</h2>
     <form class="card" id="match-form">
       <div class="row">
-        <input type="date" name="date" required />
-        <input type="time" name="time" required />
+        <label>날짜 <input type="date" name="date" required /></label>
+        <label>구분
+          <select name="type">${MATCH_TYPES.map((x) => `<option>${x}</option>`).join('')}</select>
+        </label>
+        <label id="round-wrap" hidden>라운드 <input name="round" type="number" min="1" placeholder="R" /></label>
       </div>
-      <select name="type">
-        <option>친선</option><option>리그</option><option>훈련</option>
-      </select>
-      <input name="opponent" placeholder="상대팀 (훈련이면 비워도 됨)" />
+      <div class="row">
+        <label>집합 <input type="time" name="meet" /></label>
+        <label>시작 <input type="time" name="time" required /></label>
+        <label>종료 <input type="time" name="end" /></label>
+      </div>
+      <input name="opponent" placeholder="상대팀 (미정이면 비워 두기)" />
       <input name="place" placeholder="장소" required />
+      <input name="uniform" placeholder="유니폼 (상의 / 하의 / 스타킹)" />
       <button type="submit">추가</button>
     </form>
+
+    <h2>다가오는 경기</h2>
+    ${upcoming.map(card).join('') || '<p class="empty">예정된 경기가 없습니다.</p>'}
+
+    <h2>지난 경기 아카이브 <span class="meta">${past.length}경기</span></h2>
+    ${Object.entries(byYear).sort(([a], [b]) => b.localeCompare(a)).map(([year, list], i) => `
+      <details class="archive" ${i === 0 ? 'open' : ''}>
+        <summary>${year}년 · ${list.length}경기</summary>
+        ${list.map(card).join('')}
+      </details>`).join('') || '<p class="empty">지난 경기가 없습니다.</p>'}
   `;
 
-  app.querySelector('#match-form').addEventListener('submit', (e) => {
+  const form = app.querySelector('#match-form');
+  const roundWrap = app.querySelector('#round-wrap');
+  form.type.addEventListener('change', () => { roundWrap.hidden = !LEAGUE_TYPES.includes(form.type.value); });
+
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
-    const f = Object.fromEntries(new FormData(e.target));
-    store.update((s) => s.matches.push({ id: uid(), ...f }));
+    const f = Object.fromEntries(new FormData(form));
+    const m = {
+      id: newMatchId(f.date, s.matches),
+      date: f.date, type: f.type, round: LEAGUE_TYPES.includes(f.type) ? f.round : '',
+      opponent: f.type === '자체전' ? '' : f.opponent.trim(),
+      place: f.place.trim(), meet: f.meet, time: f.time, end: f.end,
+      uniform: f.uniform.trim(), status: 'planned',
+    };
+    store.update((st) => st.matches.push(m));
     renderSchedule(app);
   });
 
   app.querySelectorAll('[data-kakao]').forEach((b) =>
     b.addEventListener('click', () => {
       const m = matches.find((x) => x.id === b.dataset.kakao);
-      shareText(m.result ? resultMsg(m) : matchMsg(m));
+      shareText(m.result ? resultMsg(m, s.members) : matchNotice(m, s.members, s.attendance[m.id]));
     }));
 
   app.querySelectorAll('[data-att]').forEach((b) =>
     b.addEventListener('click', () => (location.hash = `#/attendance/${b.dataset.att}`)));
 
-  app.querySelectorAll('[data-del]').forEach((b) =>
-    b.addEventListener('click', () => {
-      if (!confirm('이 일정을 삭제할까요?')) return;
-      store.update((s) => {
-        s.matches = s.matches.filter((m) => m.id !== b.dataset.del);
-        delete s.attendance[b.dataset.del];
-      });
-      renderSchedule(app);
-    }));
-
-  app.querySelectorAll('[data-result]').forEach((b) =>
-    b.addEventListener('click', () => (location.hash = `#/match/${b.dataset.result}`)));
+  app.querySelectorAll('[data-edit]').forEach((b) =>
+    b.addEventListener('click', () => (location.hash = `#/match/${b.dataset.edit}`)));
 }

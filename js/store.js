@@ -8,36 +8,36 @@ const KEYS = ['members', 'matches', 'attendance', 'notices', 'dues'];
 
 const seed = {
   members: [
-    { id: 'm1', name: '김민수', number: 7, position: 'FW' },
-    { id: 'm2', name: '이준호', number: 10, position: 'MF' },
-    { id: 'm3', name: '박성진', number: 4, position: 'DF' },
-    { id: 'm4', name: '최현우', number: 1, position: 'GK' },
+    { id: 'm1', name: '김민수', number: 7 },
+    { id: 'm2', name: '이준호', number: 10 },
+    { id: 'm3', name: '박성진', number: 4 },
+    { id: 'm4', name: '최현우', number: 1 },
   ],
   matches: [
     {
-      id: 'g0', date: '2026-12-06', time: '08:00', opponent: 'FC 레드스톰', place: '한강공원 축구장', type: '리그',
+      id: 'g0', date: '2026-12-06', time: '08:00', opponent: 'FC 레드스톰', place: '한강공원 축구장', type: 'K7', round: '1', status: 'done',
       result: { us: 3, them: 1 },
       record: {
-        formation: '4-3-3',
-        lineup: ['최현우', '박성진', '', '', '', '', '이준호', '', '', '김민수', ''],
+        guests: [{ id: 'x1', name: '홍길동', number: '' }],
+        starters: [{ m: 'm4' }, { m: 'm3' }, { m: 'm2' }, { m: 'm1' }, { g: 'x1' }],
         subs: [],
         goals: [
-          { scorer: '김민수', minute: 12, assist: '이준호' },
-          { scorer: '이준호', minute: 40, assist: '' },
-          { scorer: '김민수', minute: 77, assist: '박성진' },
+          { scorer: { m: 'm1' }, minute: 12, assist: { m: 'm2' } },
+          { scorer: { m: 'm2' }, minute: 40, assist: null },
+          { scorer: { m: 'm1' }, minute: 77, assist: { m: 'm3' } },
         ],
-        mom: '김민수',
+        mom: { m: 'm1' },
       },
     },
     { id: 'g1', date: '2026-12-13', time: '08:00', opponent: 'FC 블루윙즈', place: '한강공원 축구장', type: '친선' },
-    { id: 'g2', date: '2026-12-20', time: '07:00', opponent: '', place: '학교 운동장', type: '훈련' },
+    { id: 'g2', date: '2026-12-20', time: '07:00', opponent: '', place: '학교 운동장', type: '자체전', status: 'planned' },
   ],
   attendance: {}, // { [matchId]: { [memberId]: 'yes' | 'maybe' | 'no' } }
   dues: {
-    amount: 30000,          // 월 회비
-    dueDay: 15,             // 납부 기한 (매월 n일)
+    amount: 120000,         // 연회비 (1년에 한 번)
+    deadline: '',           // 납부 기한 YYYY-MM-DD
     account: '카카오뱅크 0000-00-0000000 (총무 홍길동)',
-    paid: {},               // { 'YYYY-MM': { [memberId]: true } }
+    years: {},              // { '2026': { [memberId]: { status: 'paid' | 'exempt', reason } } } — 없으면 미납
   },
   notices: [
     { id: 'n1', title: '12월 회비 납부 안내', body: '12월 회비는 15일까지 총무에게 납부해 주세요.', date: '2026-12-01', pinned: true },
@@ -174,6 +174,35 @@ export function escapeHtml(s = '') {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// ---- 경기 정보 (운영양식 기준) ----
+export const MATCH_TYPES = ['친선', 'K7', '서울시민리그', '풋살', '자체전'];
+export const LEAGUE_TYPES = ['K7', '서울시민리그']; // 라운드 입력
+export const MATCH_STATUS = {
+  planned: '예정',
+  done: '진행 확인',
+  unconfirmed: '개최 미확인',
+  cancelled: '취소',
+};
+
+export const isIntra = (m) => m.type === '자체전';
+
 export function matchLabel(m) {
-  return m.type === '훈련' ? '팀 훈련' : `vs ${m.opponent || '상대 미정'}`;
+  return isIntra(m) ? '자체전' : `vs ${m.opponent || '상대 미정'}`;
 }
+
+// "K7 3R", "친선"
+export function typeLabel(m) {
+  return [m.type, m.round ? `${m.round}R` : ''].filter(Boolean).join(' ');
+}
+
+// 경기 ID: PS-YYYYMMDD-01 (같은 날 두 번째 경기는 -02)
+export function newMatchId(date, matches) {
+  const base = `PS-${date.replaceAll('-', '')}-`;
+  for (let n = 1; ; n++) {
+    const id = base + String(n).padStart(2, '0');
+    if (!matches.some((m) => m.id === id)) return id;
+  }
+}
+
+// 현재 회원 (탈퇴자는 지난 기록 표시용으로만 남김)
+export const activeMembers = () => state.members.filter((mb) => !mb.left);

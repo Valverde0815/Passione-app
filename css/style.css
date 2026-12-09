@@ -1,6 +1,6 @@
 :root {
-  --red: #c8102e;
-  --dark: #111;
+  --red: #FF2EA6; /* 팀 컬러 (PPT 템플릿) */
+  --dark: #0F080C;
   --bg: #f5f5f5;
   --card: #fff;
   --muted: #777;
@@ -9,7 +9,7 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font-family: var(--font);
   background: var(--bg);
   color: var(--dark);
   padding-bottom: 72px;
@@ -79,3 +79,16 @@ canvas { width: 100%; height: auto; border-radius: 10px; display: block; margin:
 label { font-size: 13px; color: var(--muted); }
 label input[type=number] { width: 100%; margin-top: 4px; }
 [hidden] { display: none !important; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.chip { font-size: 13px; padding: 3px 8px; border-radius: 99px; font-weight: 400; }
+.chip.ok { background: #e8f5ec; color: #1a7f37; }
+.chip.bad { background: #fdecee; color: var(--red); border: 1px dashed var(--red); }
+.warn p { color: var(--red); font-size: 13px; margin: 4px 0; }
+.badge.status-done { background: #1a7f37; }
+.badge.status-unconfirmed { background: #888; }
+.badge.status-cancelled { background: #bbb; }
+details.archive { margin-bottom: 10px; }
+details.archive summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
+.att-btns button.on-paid { background: #1a7f37; color: #fff; border-color: #1a7f37; }
+.att-btns button.on-unpaid { background: #888; color: #fff; border-color: #888; }
+.att-btns button.on-exempt { background: #d4a017; color: #fff; border-color: #d4a017; }

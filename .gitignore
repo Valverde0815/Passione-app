@@ -2,3 +2,10 @@
 *.log
 .vscode/
 .idea/
+
+# 원본 자료(개인정보 포함) — 저장소가 공개되므로 절대 커밋하지 않음
+*.xlsx
+*.pptx
+*.zip
+*:Zone.Identifier
+private/
