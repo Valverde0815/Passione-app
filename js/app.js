@@ -14,15 +14,17 @@ import { renderJoin } from './views/join.js';
 import { store } from './store.js';
 import { registerServiceWorker } from './push.js';
 import { remote } from './remote.js';
-import { me, setMe } from './me.js';
+import { me, setMe, setTeams } from './me.js';
+import { renderTeamFinder } from './views/teams.js';
+import { renderTeamSettings } from './views/team-settings.js';
 
-const MEMBER_ROUTES = { schedule: renderSchedule, notices: renderNotices, me: renderMe };
+const MEMBER_ROUTES = { schedule: renderSchedule, notices: renderNotices, me: renderMe, teams: (app) => renderTeamFinder(app) };
 const OFFICER_ROUTES = {
   admin: renderAdmin, members: renderMembers, push: renderPushAdmin, attendance: renderAttendance,
-  dues: renderDues, insta: renderInsta, match: renderMatch,
+  dues: renderDues, insta: renderInsta, match: renderMatch, team: renderTeamSettings,
 };
 // 탭에 없는 화면은 어느 탭에 속하는지
-const PARENT = { match: 'schedule', attendance: 'admin', dues: 'admin', insta: 'admin', members: 'admin', push: 'admin' };
+const PARENT = { match: 'schedule', attendance: 'admin', dues: 'admin', insta: 'admin', members: 'admin', push: 'admin', team: 'admin', teams: 'me' };
 
 const TABS = [
   ['schedule', '📅', '일정'],
@@ -35,8 +37,14 @@ const app = document.getElementById('app');
 const tabbar = document.querySelector('.tabbar');
 const statusEl = document.getElementById('status');
 const logoutBtn = document.getElementById('logout');
+const teamTitle = document.querySelector('.topbar h1');
 
-const routes = () => (me.officer ? { ...MEMBER_ROUTES, ...OFFICER_ROUTES } : MEMBER_ROUTES);
+function routes() {
+  if (!me.officer) return MEMBER_ROUTES;
+  const r = { ...MEMBER_ROUTES, ...OFFICER_ROUTES };
+  if (!me.team?.insta) delete r.insta; // 인스타 게시물은 PPT 틀이 있는 팀(파시오네)만
+  return r;
+}
 
 function currentRoute() {
   const [name, param] = location.hash.replace(/^#\/?/, '').split('/');
@@ -74,18 +82,37 @@ async function boot() {
     return;
   }
   logoutBtn.hidden = false;
+  const am = (await remote.session()).user.app_metadata || {};
+  me.kakao = (am.providers || [am.provider]).some((p) => p && p !== 'email');
+
+  // 알림을 누르고 들어오면 ?team=팀ID → 그 팀으로
+  const url = new URL(location.href);
+  const preferred = url.searchParams.get('team');
+  if (preferred) {
+    url.searchParams.delete('team');
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }
 
   try {
-    setMe(await remote.rpc('my_role'));
+    setTeams(await remote.rpc('my_teams'), preferred);
   } catch (e) {
-    // member.sql을 아직 실행하지 않은 DB: 예전처럼 임원 계정만 사용
-    console.warn('my_role 없음 → 임원 전용 모드', e);
-    setMe({ role: 'officer' });
+    console.error(e);
+    app.innerHTML = `<p class="empty">불러오지 못했습니다. 잠시 후 새로고침 해 주세요.<br>${e.message}</p>`;
+    return;
   }
+
+  if (!me.team) { // 아직 아무 팀에도 없음 → 팀 찾기 / 만들기
+    tabbar.hidden = true;
+    renderTeamFinder(app, { first: true });
+    return;
+  }
+  remote.team = me.team.id;
+  teamTitle.textContent = me.team.name;
+  document.documentElement.style.setProperty('--red', me.team.color || '#FF2EA6');
 
   if (!me.member) {
     tabbar.hidden = true;
-    renderJoin(app, boot); // 가입 신청 / 승인 대기 / 거절
+    renderJoin(app, boot); // 이 팀 가입 신청 / 승인 대기 / 거절
     return;
   }
 

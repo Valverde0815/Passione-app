@@ -1,6 +1,7 @@
 // 회원용 일정: 경기 일정·결과 보기, 내 참석 응답 (서버 함수 member_schedule / vote_attendance)
 import { formatDate, escapeHtml, matchLabel, typeLabel, today, MATCH_STATUS } from '../store.js';
 import { remote } from '../remote.js';
+import { me } from '../me.js';
 import { voteBlock, bindVotes } from './vote.js';
 import { recordList } from './record.js';
 import { cleanName } from '../players.js';
@@ -9,7 +10,7 @@ export async function renderMemberSchedule(app) {
   if (!app.querySelector('.schedule-member')) app.innerHTML = '<p class="empty">불러오는 중…</p>';
   let data;
   try {
-    data = await remote.rpc('member_schedule');
+    data = await remote.rpc('member_schedule', { p_team: me.team.id });
   } catch (e) {
     app.innerHTML = `<p class="empty">일정을 불러오지 못했습니다.<br>${escapeHtml(e.message)}</p>`;
     return;
@@ -45,7 +46,7 @@ export async function renderMemberSchedule(app) {
     </div>`;
 
   bindVotes(app, async (matchId, v) => {
-    await remote.rpc('vote_attendance', { p_match: matchId, p_status: v });
+    await remote.rpc('vote_attendance', { p_team: me.team.id, p_match: matchId, p_status: v });
     renderMemberSchedule(app);
   });
 }

@@ -1,18 +1,20 @@
 // 회원 관리 (임원): 카카오 가입 신청 승인·거절, 명단 연결, 임원 지정
 import { remote } from '../remote.js';
-import { store, escapeHtml, activeMembers } from '../store.js';
+import { store, escapeHtml, activeMembers, uid } from '../store.js';
+import { me } from '../me.js';
 import { cleanName } from '../players.js';
 
 const ROLE = { pending: '승인 대기', member: '회원', officer: '임원', rejected: '거절' };
 
 export async function renderMembers(app) {
   if (!app.querySelector('.members-admin')) app.innerHTML = '<p class="empty">불러오는 중…</p>';
-  const { data: profiles, error } = await remote.from('profiles').select('*').order('created_at');
+  const { data: rows, error } = await remote.from('team_members').select('*').eq('team_id', me.team.id).order('created_at');
   if (error) {
     app.innerHTML = `<p class="empty">회원 정보를 불러오지 못했습니다.<br>${escapeHtml(error.message)}</p>`;
     return;
   }
   const myId = (await remote.session())?.user.id;
+  const profiles = rows.map((r) => ({ ...r, id: r.user_id })); // 아래 코드는 id = 사용자 id
   const roster = activeMembers().slice().sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   const byId = Object.fromEntries(store.get().members.map((m) => [m.id, m]));
   const linked = new Set(profiles.filter((p) => p.member_id && p.role !== 'rejected').map((p) => p.member_id));
@@ -28,6 +30,7 @@ export async function renderMembers(app) {
   const select = (p, selected) => `
     <select data-link="${p.id}" style="width:100%">
       <option value="">명단에서 선택…</option>
+      <option value="__new">＋ 명단에 새 회원으로 추가 (${escapeHtml(p.req_name || '')}${p.req_number ? ` #${escapeHtml(p.req_number)}` : ''})</option>
       ${roster.map((m) => `<option value="${m.id}" ${m.id === selected ? 'selected' : ''}>
         ${m.number !== '' && m.number != null ? `#${m.number} ` : ''}${escapeHtml(m.name)}${linked.has(m.id) && m.id !== p.member_id ? ' (이미 연결됨)' : ''}</option>`).join('')}
     </select>`;
@@ -48,7 +51,7 @@ export async function renderMembers(app) {
       ${pending.map((p) => `
         <div class="card" data-id="${p.id}">
           ${who(p)}
-          ${select(p, guess(p)?.id)}
+          ${select(p, guess(p)?.id || (roster.length ? '' : '__new'))}
           <div class="row" style="margin-top:8px">
             <button data-approve>승인</button>
             <button class="ghost" data-reject>거절</button>
@@ -79,23 +82,32 @@ export async function renderMembers(app) {
     </div>`;
 
   const update = async (id, patch) => {
-    const { error: err } = await remote.from('profiles').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id);
+    const { error: err } = await remote.from('team_members').update({ ...patch, updated_at: new Date().toISOString() })
+      .eq('team_id', me.team.id).eq('user_id', id);
     if (err) alert(`저장하지 못했습니다: ${err.message}`);
     renderMembers(app);
   };
-  const linkOf = (card) => card.querySelector('[data-link]')?.value;
+  // 선택한 명단 회원 id. "새 회원으로 추가"면 신청 이름·등번호로 명단에 넣고 그 id
+  const linkOf = (card, p) => {
+    const v = card.querySelector('[data-link]')?.value;
+    if (v !== '__new') return v;
+    const id = uid();
+    const num = String(p.req_number || '').trim();
+    store.update((st) => st.members.push({ id, name: p.req_name || p.kakao_name || '이름 없음', number: /^\d+$/.test(num) ? +num : '' }));
+    return id;
+  };
 
   app.querySelectorAll('[data-id]').forEach((card) => {
     const id = card.dataset.id;
     const p = profiles.find((x) => x.id === id);
     card.querySelector('[data-approve]')?.addEventListener('click', () => {
-      const mid = linkOf(card);
+      const mid = linkOf(card, p);
       if (!mid) return alert('명단에서 누구인지 선택해 주세요.');
       if (linked.has(mid) && !confirm('이 회원은 이미 다른 카카오 계정과 연결되어 있습니다. 그래도 연결할까요?')) return;
       update(id, { member_id: mid, role: 'member' });
     });
     card.querySelector('[data-relink]')?.addEventListener('click', () => {
-      const mid = linkOf(card);
+      const mid = linkOf(card, p);
       if (!mid) return alert('명단에서 누구인지 선택해 주세요.');
       update(id, { member_id: mid });
     });
@@ -110,7 +122,7 @@ export async function renderMembers(app) {
       update(id, { role: 'rejected' });
     });
     card.querySelector('[data-delete]')?.addEventListener('click', async () => {
-      const { error: err } = await remote.from('profiles').delete().eq('id', id);
+      const { error: err } = await remote.from('team_members').delete().eq('team_id', me.team.id).eq('user_id', id);
       if (err) alert(`삭제하지 못했습니다: ${err.message}`);
       renderMembers(app);
     });

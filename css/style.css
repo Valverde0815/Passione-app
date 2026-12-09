@@ -149,3 +149,9 @@ details.quick form { display: grid; gap: 8px; margin-top: 8px; }
 .score-inputs input { width: 100%; margin-top: 4px; }
 .score-inputs span { flex: 0; padding-bottom: 8px; font-weight: 700; }
 details.archive summary .meta { font-weight: 400; margin-left: 6px; }
+.invite-code { font-size: 32px; font-weight: 700; letter-spacing: 4px; text-align: center; padding: 8px 0; color: var(--red); }
+a.ghost-link { display: block; text-align: center; padding: 10px 0 2px; color: var(--red); font-weight: 700; text-decoration: none; }
+button.danger { color: #c62828; border-color: #f3c1c1; }
+button.apple { background: #000; color: #fff; padding: 14px; font-size: 16px; }
+.login-foot { text-align: center; margin-top: 16px; }
+.login-foot a { color: var(--muted); }

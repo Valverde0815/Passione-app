@@ -122,7 +122,7 @@ export function renderSchedule(app) {
     renderSchedule(app);
     if (push) {
       await store.flush(); // DB에 저장된 뒤 알림 (알림 서버가 DB에서 경기를 읽음)
-      const r = await sendPush({ action: 'new_match', match_id: m.id });
+      const r = await sendPush({ action: 'new_match', team_id: me.team.id, match_id: m.id });
       if (r.error) alert(`일정은 추가했지만 알림은 보내지 못했습니다.\n${r.error}`);
     }
   });

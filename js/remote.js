@@ -1,4 +1,4 @@
-// Supabase 연결. 테이블 club_data: 항목(key)마다 한 줄 { key, data(jsonb), version }
+// Supabase 연결. 테이블 club_data: 팀(team_id) × 항목(key)마다 한 줄 { data(jsonb), version }
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 
 const TABLE = 'club_data';
@@ -25,9 +25,12 @@ export const remote = {
 
   get client() { return sb; },
 
-  async signInWithKakao() {
+  async signInWithKakao() { return this.signInWithOAuth('kakao'); },
+
+  // kakao / apple
+  async signInWithOAuth(provider) {
     const { error } = await sb.auth.signInWithOAuth({
-      provider: 'kakao',
+      provider,
       options: { redirectTo: location.origin + location.pathname },
     });
     if (error) throw error;
@@ -56,8 +59,11 @@ export const remote = {
     await sb.auth.signOut();
   },
 
+  // 지금 보고 있는 팀 (club_data는 팀별로 저장)
+  team: null,
+
   async fetch(keys) {
-    let q = sb.from(TABLE).select('key, data, version');
+    let q = sb.from(TABLE).select('key, data, version').eq('team_id', this.team);
     if (keys) q = q.in('key', keys);
     const { data, error } = await q;
     if (error) throw error;
@@ -65,7 +71,8 @@ export const remote = {
   },
 
   async insert(rows) {
-    const { error } = await sb.from(TABLE).upsert(rows, { onConflict: 'key', ignoreDuplicates: true });
+    const { error } = await sb.from(TABLE).upsert(rows.map((r) => ({ ...r, team_id: this.team })),
+      { onConflict: 'team_id,key', ignoreDuplicates: true });
     if (error) throw error;
   },
 
@@ -73,6 +80,7 @@ export const remote = {
   async update(key, data, version) {
     const { data: rows, error } = await sb.from(TABLE)
       .update({ data, version: version + 1, updated_at: new Date().toISOString() })
+      .eq('team_id', this.team)
       .eq('key', key)
       .eq('version', version)
       .select('version');

@@ -1,5 +1,6 @@
 // 알림 보내기 (임원): 승인된 회원 전체에게 직접 푸시
 import { sendPush } from '../push.js';
+import { me } from '../me.js';
 
 const AUTO = [
   ['새 일정 등록', '일정 추가 때 → 그 경기에 아직 응답 안 한 회원'],
@@ -18,7 +19,7 @@ export function renderPushAdmin(app) {
         <option value="#/schedule">알림을 누르면 → 일정</option>
         <option value="#/notices">알림을 누르면 → 공지</option>
       </select>
-      <button type="submit">🔔 회원 전체에게 보내기</button>
+      <button type="submit">🔔 팀 회원 전체에게 보내기</button>
       <p class="meta" id="msg">알림을 켠 회원에게만 도착합니다.</p>
     </form>
     <h2>자동 알림</h2>
@@ -34,7 +35,7 @@ export function renderPushAdmin(app) {
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true;
     msg.textContent = '보내는 중…';
-    const r = await sendPush({ action: 'custom', title: form.title.value.trim(), body: form.body.value.trim(), url: form.url.value });
+    const r = await sendPush({ action: 'custom', team_id: me.team.id, title: form.title.value.trim(), body: form.body.value.trim(), url: form.url.value });
     btn.disabled = false;
     if (r.error) { msg.textContent = `보내지 못했습니다: ${r.error}`; return; }
     msg.textContent = `✅ ${r.users}명(${r.sent}대 기기)에게 보냈습니다.`;

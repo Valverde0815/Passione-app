@@ -11,3 +11,10 @@ export const ID_DOMAIN = 'fcpassione.app';
 
 // 푸시 알림 공개 키 (VAPID). 공개돼도 되는 값입니다. 짝이 되는 비공개 키는 Supabase Secrets에만 둡니다.
 export const VAPID_PUBLIC_KEY = 'BBl0ysNSSIC5Ttdo-LQrwULAiQkvnndKQfyMsLQLe5cLGeVxTVSfE2yD8AeI1VLwUfdeMsiPmQbxAAQicahG-wg';
+
+// 앱 이름 (로그인 화면). 스토어에 올릴 이름이 정해지면 여기와 manifest.webmanifest, index.html의 <title>을 바꾸세요.
+export const APP_NAME = 'FC PASSIONE';
+
+// Apple 로그인: 앱스토어 출시 때 필수 (카카오 로그인을 제공하므로).
+// Supabase → Authentication → Providers → Apple 설정을 마친 뒤 true로 바꾸세요.
+export const APPLE_LOGIN = false;

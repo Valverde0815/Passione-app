@@ -13,7 +13,7 @@ const kakaoText = (n) => `📢 [공지] ${n.title}\n\n${n.body}`.trim();
 
 export async function renderNotices(app, editId) {
   if (!app.querySelector('.notices')) app.innerHTML = '<p class="empty">불러오는 중…</p>';
-  const { data, error } = await remote.from('notices').select('*')
+  const { data, error } = await remote.from('notices').select('*').eq('team_id', me.team.id)
     .order('pinned', { ascending: false }).order('created_at', { ascending: false });
   if (error) {
     app.innerHTML = `<p class="empty">공지를 불러오지 못했습니다.<br>${escapeHtml(error.message)}</p>`;
@@ -61,7 +61,7 @@ export async function renderNotices(app, editId) {
     msg.textContent = '저장 중…';
     const q = editing
       ? remote.from('notices').update({ ...row, updated_at: new Date().toISOString() }).eq('id', editing.id)
-      : remote.from('notices').insert(row);
+      : remote.from('notices').insert({ ...row, team_id: me.team.id });
     const { error: err } = await q;
     if (err) {
       msg.textContent = `저장하지 못했습니다: ${err.message}`;
@@ -70,7 +70,7 @@ export async function renderNotices(app, editId) {
     }
     if (form.push.checked) {
       msg.textContent = '알림 보내는 중…';
-      const r = await sendPush({ action: 'custom', title: `📢 ${row.title}`, body: row.body.slice(0, 120), url: '#/notices' });
+      const r = await sendPush({ action: 'custom', team_id: me.team.id, title: `📢 ${row.title}`, body: row.body.slice(0, 120), url: '#/notices' });
       if (r.error) alert(`공지는 올렸지만 알림은 보내지 못했습니다.\n${r.error}`);
     }
     location.hash = '#/notices';

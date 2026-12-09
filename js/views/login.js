@@ -1,6 +1,6 @@
 // 로그인: 카카오(모든 회원·임원) + 비상용 임원 아이디
 import { remote } from '../remote.js';
-import { ID_DOMAIN } from '../config.js';
+import { ID_DOMAIN, APP_NAME, APPLE_LOGIN } from '../config.js';
 import { escapeHtml } from '../store.js';
 
 // 아이디 → 로그인용 이메일 (이메일 전체를 입력하면 그대로)
@@ -18,9 +18,10 @@ export function renderLogin(app, onDone) {
   app.innerHTML = `
     <div class="login">
       <img class="login-logo" src="assets/icons/logo-256.png" alt="" />
-      <p class="login-title">FC PASSIONE</p>
-      <p class="meta">일정 확인 · 참석 투표 · 공지 · 투표</p>
+      <p class="login-title">${escapeHtml(APP_NAME)}</p>
+      <p class="meta">축구팀 일정 · 참석 응답 · 공지 · 알림</p>
       <button id="kakao" class="kakao">카카오로 시작하기</button>
+      ${APPLE_LOGIN ? '<button id="apple" class="apple"> Apple로 계속하기</button>' : ''}
       ${err ? `<p class="error">${escapeHtml(known ? KAKAO_ERRORS[known] : `로그인에 실패했습니다: ${err}`)}</p>` : ''}
       <details class="officer-login">
         <summary>임원 아이디로 로그인</summary>
@@ -31,6 +32,7 @@ export function renderLogin(app, onDone) {
           <p class="meta" id="msg"></p>
         </form>
       </details>
+      <p class="meta login-foot"></p>
     </div>
   `;
   app.querySelector('#kakao').addEventListener('click', async (e) => {
@@ -44,6 +46,11 @@ export function renderLogin(app, onDone) {
       alert(`카카오 로그인을 시작하지 못했습니다: ${x.message}`);
     }
   });
+
+  app.querySelector('#apple')?.addEventListener('click', async () => {
+    try { await remote.signInWithOAuth('apple'); } catch (x) { alert(`Apple 로그인을 시작하지 못했습니다: ${x.message}`); }
+  });
+  app.querySelector('.login-foot').innerHTML = '<a href="privacy.html" target="_blank">개인정보처리방침</a>';
 
   const form = app.querySelector('#login-form');
   const msg = app.querySelector('#msg');

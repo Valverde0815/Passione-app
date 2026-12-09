@@ -2,6 +2,10 @@
 import { formatDate, matchLabel, typeLabel } from './store.js';
 import { scorerLines, playerLabel, playerInfo, cleanName } from './players.js';
 import { competitionLabel } from './insta/render.js';
+import { me } from './me.js';
+
+// 카톡 문구 속 우리 팀 이름 (파시오네는 예전 문구 그대로)
+const teamName = () => (me.team?.insta ? '파시오네' : me.team?.name || '우리 팀');
 
 const won = (n) => Number(n).toLocaleString('ko-KR') + '원';
 
@@ -39,7 +43,7 @@ export function resultMsg(m, members) {
   const { us, them } = m.result;
   const word = us > them ? '승리 🎉' : us < them ? '패배' : '무승부';
   const goals = (m.record?.goals || []).length ? `\n⚽ ${scorerLines(m.record, members, 99, { clean: true }).join('\n⚽ ')}` : '';
-  return `⚽ [경기 결과]\n${formatDate(m.date)} ${typeLabel(m)} ${matchLabel(m)}\n파시오네 ${us} : ${them} ${m.opponent || '상대팀'} ${word}${goals}\n\n모두 수고하셨습니다!`;
+  return `⚽ [경기 결과]\n${formatDate(m.date)} ${typeLabel(m)} ${matchLabel(m)}\n${teamName()} ${us} : ${them} ${m.opponent || '상대팀'} ${word}${goals}\n\n모두 수고하셨습니다!`;
 }
 
 const TAGS = '#FCPASSIONE #파시오네 #축구 #강남 #K7';
@@ -102,7 +106,7 @@ export function duesMsg(year, dues, unpaidNames) {
     ? (() => { const [, mo, da] = dues.deadline.split('-').map(Number); return `${mo}월 ${da}일까지`; })()
     : '';
   return [
-    `💰 [${year}년 FC PASSIONE 회비 안내]`,
+    `💰 [${year}년 ${me.team?.name || ''} 회비 안내]`,
     dues.amount ? `금액: ${won(dues.amount)} (연 1회)` : '',
     deadline ? `기한: ${deadline}` : '',
     dues.account ? `계좌: ${dues.account}` : '',

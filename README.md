@@ -6,7 +6,12 @@
 
 ## 기능
 
-한 앱에서 로그인한 사람의 역할에 따라 보이는 기능이 다릅니다. 권한은 화면이 아니라 **DB(RLS)에서** 막습니다.
+**여러 팀**이 함께 쓰는 앱입니다. 팀마다 데이터가 분리되고, 같은 사람이 여러 팀에 속할 수 있으며
+팀마다 역할(회원/임원)이 따로입니다. 권한은 화면이 아니라 **DB(RLS)에서** 막습니다.
+
+- 팀 가입: 카카오 로그인 → **초대 코드** 또는 **팀 이름 검색** → 이름·등번호로 신청 → 그 팀 임원이 승인
+- 새 팀: 누구나 만들 수 있고 만든 사람이 첫 임원 (관리 → 팀 설정에서 초대 코드 공유)
+- 인스타 게시물: PPT 틀이 있는 팀(파시오네)만
 
 | 탭 | 회원 | 임원 (추가로) |
 | --- | --- | --- |
@@ -119,7 +124,8 @@ assets/templates/   인스타 고정 틀 PNG
 
 ## 회원 기능 설정 (한 번만)
 
-1. **SQL**: Supabase → SQL Editor → `supabase/member.sql` 전체 붙여넣기 → Run (여러 번 실행해도 안전)
+1. **SQL**: Supabase → SQL Editor에서 순서대로 실행 (여러 번 실행해도 안전)
+   `supabase/setup.sql` → `supabase/member.sql` → `supabase/teams.sql`
 2. **첫 임원 지정**: 본인 카카오로 앱 로그인 → 가입 신청 →
    다른 브라우저(또는 로그아웃 후)에서 `fcpassione`로 로그인 → 관리 → 회원 관리 → 승인 → **임원으로 지정**
 3. **푸시 알림** (선택)
@@ -129,6 +135,10 @@ assets/templates/   인스타 고정 틀 PNG
    - Edge Functions → Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `CRON_SECRET` (값은 `private/vapid-keys.txt`, 저장소에 없음)
    - SQL Editor: `private/cron.sql` 실행 → 매일 밤 10시 알림 예약 (형식은 `supabase/cron.sql`)
    - (투표 기능은 화면에서 뺐습니다. member.sql의 polls 테이블은 쓰이지 않고 남아 있습니다.)
+
+## 스토어 출시
+
+`STORE.md` 참고 (플레이스토어 먼저 권장, 앱스토어는 Apple 로그인·네이티브 알림 등 추가 작업 필요).
 
 ## 현재 한계 / 다음 단계
 

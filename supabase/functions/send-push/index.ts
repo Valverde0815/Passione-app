@@ -1,9 +1,9 @@
 // FC PASSIONE 푸시 알림 (Supabase Edge Function: send-push)
 //
-// action
-//   custom    임원이 직접 보내는 알림 → 승인된 회원 전체            (임원 로그인 필요)
-//   new_match 새 일정 등록 → 그 경기에 아직 응답 안 한 회원          (임원 로그인 필요)
-//   nightly   매일 밤 10시 (pg_cron) → 다가오는 경기 미응답자 + 내일 경기 '미정'인 사람
+// action (팀 단위. 알림 제목 앞에 [팀 이름])
+//   custom    임원이 직접 보내는 알림 → 그 팀 승인된 회원 전체      (그 팀 임원 로그인 + team_id)
+//   new_match 새 일정 등록 → 그 경기에 아직 응답 안 한 회원          (그 팀 임원 로그인 + team_id)
+//   nightly   매일 밤 10시 (pg_cron) → 모든 팀: 다가오는 경기 미응답자 + 내일 경기 '미정'인 사람
 //             (헤더 x-cron-secret 이 Secrets의 CRON_SECRET 과 같아야 함)
 //
 // 필요한 Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET  (값: private/ 폴더)
@@ -34,18 +34,21 @@ const label = (m: Match) => {
   return `${day}${m.time ? ` ${m.time}` : ''} ${m.type === '자체전' ? '자체전' : `vs ${m.opponent || '상대 미정'}`}`;
 };
 
-// ── 데이터 ──
-async function load(admin: SupabaseClient) {
-  const { data: rows, error } = await admin.from('club_data').select('key, data').in('key', ['matches', 'attendance', 'members']);
+// ── 데이터 (팀 하나) ──
+async function load(admin: SupabaseClient, team: string) {
+  const { data: rows, error } = await admin.from('club_data').select('key, data')
+    .eq('team_id', team).in('key', ['matches', 'attendance', 'members']);
   if (error) throw error;
   const d = Object.fromEntries((rows ?? []).map((r) => [r.key, r.data]));
   const matches: Match[] = d.matches ?? [];
   const attendance: Record<string, Record<string, string>> = d.attendance ?? {};
   const left = new Set((d.members ?? []).filter((m: { left?: boolean }) => m.left).map((m: { id: string }) => m.id));
-  const { data: profiles } = await admin.from('profiles').select('id, member_id, role').in('role', ['member', 'officer']);
+  const { data: tm } = await admin.from('team_members').select('user_id, member_id, role')
+    .eq('team_id', team).in('role', ['member', 'officer']);
+  const profiles = (tm ?? []).map((p) => ({ id: p.user_id, member_id: p.member_id, role: p.role }));
   // 명단과 연결된 현재 회원 (탈퇴자 제외)
-  const people = (profiles ?? []).filter((p) => p.member_id && !left.has(p.member_id));
-  return { matches, attendance, profiles: profiles ?? [], people };
+  const people = profiles.filter((p) => p.member_id && !left.has(p.member_id));
+  return { matches, attendance, profiles, people };
 }
 
 // userId → 보낼 알림들
@@ -73,7 +76,7 @@ async function deliver(admin: SupabaseClient, outbox: Map<string, Payload[]>) {
   return { users: new Set((subs ?? []).map((s) => s.user_id)).size, sent, removed: gone.length };
 }
 
-const add = (outbox: Map<string, Payload[]>, user: string, p: Payload) =>
+const addTo = (outbox: Map<string, Payload[]>, user: string, p: Payload) =>
   outbox.set(user, [...(outbox.get(user) ?? []), p]);
 
 Deno.serve(async (req) => {
@@ -89,6 +92,8 @@ Deno.serve(async (req) => {
   const input = await req.json().catch(() => ({}));
   const action = String(input.action ?? 'custom');
 
+  const team = String(input.team_id ?? '');
+
   // ── 권한 확인 ──
   if (action === 'nightly') {
     const secret = Deno.env.get('CRON_SECRET');
@@ -97,15 +102,26 @@ Deno.serve(async (req) => {
     const asUser = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
       global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     });
-    const { data: isOfficer, error } = await asUser.rpc('is_officer');
-    if (error || !isOfficer) return json({ error: '임원만 알림을 보낼 수 있습니다.' }, 403);
+    const { data: isOfficer, error } = team
+      ? await asUser.rpc('is_team_officer', { p_team: team })
+      : { data: false, error: null };
+    if (error || !isOfficer) return json({ error: '이 팀의 임원만 알림을 보낼 수 있습니다.' }, 403);
   }
 
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   try {
-    const { matches, attendance, profiles, people } = await load(admin);
     const outbox = new Map<string, Payload[]>();
+    const { data: teamRows } = action === 'nightly'
+      ? await admin.from('teams').select('id, name')
+      : await admin.from('teams').select('id, name').eq('id', team);
+    if (!teamRows?.length) return json({ error: '팀을 찾을 수 없습니다.' }, 404);
+
+    for (const t of teamRows) {
+    const { matches, attendance, profiles, people } = await load(admin, t.id);
     const answered = (m: Match, memberId: string) => !!attendance[m.id]?.[memberId];
+    // 여러 팀에 속한 사람을 위해 제목 앞에 [팀 이름], 누르면 그 팀 화면으로
+    const add = (o: Map<string, Payload[]>, user: string, p: Payload) =>
+      addTo(o, user, { ...p, title: `[${t.name}] ${p.title}`, url: `?team=${t.id}${p.url}`, tag: p.tag && `${t.id}-${p.tag}` });
 
     if (action === 'custom') {
       const title = String(input.title ?? '').trim().slice(0, 100);
@@ -146,6 +162,7 @@ Deno.serve(async (req) => {
       }
     } else {
       return json({ error: `알 수 없는 action: ${action}` }, 400);
+    }
     }
 
     return json({ action, ...(await deliver(admin, outbox)) });
