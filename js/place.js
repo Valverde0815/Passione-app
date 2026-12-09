@@ -17,6 +17,7 @@ export const setGeo = (matchId, geo) => store.update((st) => {
   if (m) m.geo = geo;
 });
 
+const FIELD = /풋살|축구|구장|운동장|경기장|스타디움|체육공원|체육관|파크|피치|그라운드|유수지/;
 const tried = new Set(); // 이번 접속에서 이미 찾아본 경기 (실패해도 계속 부르지 않게)
 
 // 다가오는 경기 중 장소 좌표가 없거나 장소 글자가 바뀐 경기 → 첫 번째 검색 결과로 자동 지정
@@ -27,7 +28,9 @@ export async function autoLocate(matches) {
     if (!q || m.status === 'cancelled' || m.geo?.q === q || tried.has(m.id + q)) continue;
     tried.add(m.id + q);
     try {
-      const [p] = await searchPlace(q);
+      const places = await searchPlace(q);
+      // 검색 결과 중 경기장 같은 곳을 먼저 (예: '동대문 토모' → 토모짐보다 토모풋살파크)
+      const p = places.find((x) => FIELD.test(x.name)) || places[0];
       setGeo(m.id, p ? { q, ...p } : { q, none: true });
       changed = true;
     } catch (e) {
