@@ -3,7 +3,8 @@ import {
   MATCH_TYPES, LEAGUE_TYPES, MATCH_STATUS, newMatchId,
 } from '../store.js';
 import { matchNotice, resultMsg } from '../messages.js';
-import { scorerLines } from '../players.js';
+import { scorerLines, playerLabel, splitTokens, resolvePlayer } from '../players.js';
+import { recordList } from './record.js';
 import { shareText } from '../share.js';
 import { sendPush } from '../push.js';
 import { me } from '../me.js';
@@ -26,8 +27,31 @@ export function renderSchedule(app) {
   const upcoming = matches.filter((m) => m.date >= t);
   const past = matches.filter((m) => m.date < t).reverse(); // 최근 경기부터
 
-  const byYear = {};
-  past.forEach((m) => (byYear[m.date.slice(0, 4)] ||= []).push(m));
+  // 기록 리스트용: 우리 팀 득점자 이름 (시간 순, 상대 득점은 제외)
+  const scorersOf = (m) => [...(m.record?.goals || [])]
+    .sort((a, b) => (a.minute || 999) - (b.minute || 999))
+    .map((g) => playerLabel(g.scorer, s.members, m.record?.guests || [], { number: false, clean: true }));
+
+  // 임원: 기록 카드 아래 버튼 + 결과가 없으면 빠른 입력칸
+  const recordTools = (m) => `
+    ${!m.result && m.status !== 'cancelled' ? `
+      <details class="quick">
+        <summary>＋ 결과 입력</summary>
+        <form data-quick="${m.id}">
+          <div class="row score-inputs">
+            <label>우리<input type="number" name="us" min="0" required /></label>
+            <span>:</span>
+            <label>상대<input type="number" name="them" min="0" required /></label>
+          </div>
+          <input name="scorers" placeholder="득점자 — 이름이나 등번호, 쉼표로 (두 골이면 두 번)" />
+          <p class="meta">예: 김민수, 10, 김민수 · 상대 자책골은 "자책"</p>
+          <button type="submit">저장</button>
+        </form>
+      </details>` : ''}
+    <div class="row" style="margin-top:8px">
+      ${m.result ? `<button class="ghost" data-kakao="${m.id}">💬 결과 카톡</button>` : ''}
+      <button class="ghost" data-edit="${m.id}">편집 · 기록</button>
+    </div>`;
 
   const card = (m, withVote = false) => {
     const st = m.status && m.status !== 'planned' ? m.status : '';
@@ -75,12 +99,8 @@ export function renderSchedule(app) {
     <h2>다가오는 경기</h2>
     ${upcoming.map((m) => card(m, true)).join('') || '<p class="empty">예정된 경기가 없습니다.</p>'}
 
-    <h2>지난 경기 아카이브 <span class="meta">${past.length}경기</span></h2>
-    ${Object.entries(byYear).sort(([a], [b]) => b.localeCompare(a)).map(([year, list], i) => `
-      <details class="archive" ${i === 0 ? 'open' : ''}>
-        <summary>${year}년 · ${list.length}경기</summary>
-        ${list.map((m) => card(m)).join('')}
-      </details>`).join('') || '<p class="empty">지난 경기가 없습니다.</p>'}
+    <h2>경기 기록 <span class="meta">${past.length}경기</span></h2>
+    ${recordList(past.map((m) => ({ ...m, scorers: scorersOf(m) })), recordTools)}
   `;
 
   const form = app.querySelector('#match-form');
@@ -112,6 +132,33 @@ export function renderSchedule(app) {
     store.update((st) => { (st.attendance[matchId] ||= {})[me.memberId] = v; });
     renderSchedule(app);
   });
+
+  // 빠른 결과 입력: 스코어 + 득점자
+  app.querySelectorAll('[data-quick]').forEach((f) =>
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const m = matches.find((x) => x.id === f.dataset.quick);
+      const guests = m.record?.guests || [];
+      const tokens = splitTokens(f.scorers.value);
+      const refs = tokens.map((tok) => resolvePlayer(tok, s.members, guests, { allowOwnGoal: true }));
+      const unknown = tokens.filter((_, i) => !refs[i]);
+      if (unknown.length) {
+        alert(`명단에서 찾지 못했습니다: ${unknown.join(', ')}\n용병 득점은 "편집 · 기록"에서 용병을 먼저 추가해 주세요.`);
+        return;
+      }
+      const us = +f.us.value;
+      const them = +f.them.value;
+      if (refs.length > us) return alert(`득점자가 ${refs.length}명인데 우리 스코어는 ${us}입니다.`);
+      if (refs.length < us && !confirm(`우리 ${us}골 중 득점자 ${refs.length}명만 적었습니다. 이대로 저장할까요?`)) return;
+      store.update((st) => {
+        const x = st.matches.find((y) => y.id === m.id);
+        x.result = { us, them };
+        if (!x.status || x.status === 'planned') x.status = 'done';
+        // 득점자를 안 적었으면 기존 기록은 그대로
+        if (refs.length) x.record = { ...(x.record || {}), goals: refs.map((scorer) => ({ scorer, assist: null, minute: '' })) };
+      });
+      renderSchedule(app);
+    }));
 
   app.querySelectorAll('[data-kakao]').forEach((b) =>
     b.addEventListener('click', () => {

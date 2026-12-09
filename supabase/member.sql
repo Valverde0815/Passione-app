@@ -96,6 +96,16 @@ begin
       'id', g ->> 'id', 'date', g ->> 'date', 'time', g ->> 'time', 'end', g ->> 'end', 'meet', g ->> 'meet',
       'type', g ->> 'type', 'round', g ->> 'round', 'opponent', g ->> 'opponent', 'place', g ->> 'place',
       'uniform', g ->> 'uniform', 'status', g ->> 'status', 'result', g -> 'result',
+      -- 우리 팀 득점자 이름만 (시간 순). 상대 득점·도움·용병 정보는 보내지 않음
+      'goals', coalesce((
+        select jsonb_agg(case
+                 when x -> 'scorer' ? 'og' then '상대 자책골'
+                 when x -> 'scorer' ? 'm' then (select mem.m ->> 'name' from mem where mem.m ->> 'id' = x -> 'scorer' ->> 'm')
+                 else (select gu ->> 'name' from jsonb_array_elements(coalesce(g -> 'record' -> 'guests', '[]'::jsonb)) gu
+                       where gu ->> 'id' = x -> 'scorer' ->> 'g')
+               end order by case when x ->> 'minute' ~ '^\d+$' then (x ->> 'minute')::int else 999 end, ord)
+        from jsonb_array_elements(coalesce(g -> 'record' -> 'goals', '[]'::jsonb)) with ordinality e(x, ord)
+        where jsonb_typeof(x -> 'scorer') = 'object'), '[]'::jsonb),
       'mine', (select data -> (g ->> 'id') ->> v_member from att),
       'att', coalesce((
         select jsonb_object_agg(st, names) from (
@@ -280,3 +290,7 @@ begin
 end $$;
 revoke execute on function link_me(text) from public, anon;
 grant execute on function link_me(text) to authenticated;
+
+-- ───────── 9) 알림 함수(send-push, 서버 키)가 읽을 수 있게 ─────────
+grant select on club_data, profiles to service_role;
+grant select, delete on push_subscriptions to service_role;

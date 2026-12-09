@@ -131,3 +131,21 @@ a.admin-link { display: flex; gap: 12px; align-items: center; text-decoration: n
 details.card > summary { cursor: pointer; list-style: none; }
 ol.guide { padding-left: 20px; line-height: 1.8; font-size: 14px; }
 .login-logo { width: 128px; height: 128px; margin: 0 auto; display: block; }
+
+/* ── 경기 기록 ── */
+.record-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.score { text-align: center; flex: 0 0 auto; }
+.score b { display: block; font-size: 26px; letter-spacing: 1px; }
+.outcome { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 10px; border-radius: 99px; color: #fff; }
+.outcome.win { background: var(--red); }
+.outcome.draw { background: #888; }
+.outcome.loss { background: var(--dark); }
+.scorers { margin-top: 8px; font-size: 14px; }
+details.quick { margin-top: 8px; }
+details.quick summary { cursor: pointer; color: var(--red); font-weight: 700; font-size: 14px; }
+details.quick form { display: grid; gap: 8px; margin-top: 8px; }
+.score-inputs { align-items: end; }
+.score-inputs label { flex: 1; }
+.score-inputs input { width: 100%; margin-top: 4px; }
+.score-inputs span { flex: 0; padding-bottom: 8px; font-weight: 700; }
+details.archive summary .meta { font-weight: 400; margin-left: 6px; }
