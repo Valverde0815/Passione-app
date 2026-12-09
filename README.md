@@ -98,7 +98,10 @@ assets/templates/   인스타 고정 틀 PNG
 3. Authentication → Users → Add user → 임원별 이메일/비밀번호 생성 (Auto Confirm 체크)
 4. Project Settings → API의 Project URL, anon public key를 `js/config.js`에 입력
 
-- 임원 추가: setup.sql의 `insert into officers ...` 줄에 이메일 추가 후 다시 Run + 3번
+- 로그인은 **아이디**로: `honggildong` 입력 → 내부적으로 `honggildong@fcpassione.app` (`js/config.js`의 `ID_DOMAIN`)
+- 임원 추가 (아이디는 영문 소문자·숫자):
+  1. SQL Editor: `insert into officers (email) values ('honggildong@fcpassione.app');`
+  2. Authentication → Users → Add user: 같은 주소 + 비밀번호, Auto Confirm 체크
 - 두 명이 동시에 고쳐도 서로 덮어쓰지 않도록 충돌 시 최신 데이터에 다시 적용합니다.
 - 앱으로 돌아올 때마다 최신 데이터를 받아 옵니다.
 

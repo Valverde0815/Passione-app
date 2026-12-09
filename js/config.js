@@ -3,3 +3,8 @@
 // anon key는 공개돼도 되는 키입니다. 데이터는 임원 로그인 + supabase/setup.sql의 권한 규칙으로 보호됩니다.
 export const SUPABASE_URL = 'https://shpmzxlrkzkfyyewhjse.supabase.co';
 export const SUPABASE_ANON_KEY = 'sb_publishable_WFgS2_XdrJbuDAexu89yfw_qlXHvxVb';
+
+// 아이디 로그인: '@' 없이 아이디만 입력하면 뒤에 이 주소를 붙여 로그인합니다.
+// 예) seungchan → seungchan@fcpassione.app  (실제 메일은 오가지 않음. 이메일 전체를 입력해도 로그인 가능)
+// Supabase에서 임원 계정을 만들 때도 "아이디@fcpassione.app" 형식으로 만드세요.
+export const ID_DOMAIN = 'fcpassione.app';
