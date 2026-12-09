@@ -113,6 +113,9 @@ export const store = {
     if (changed.length) queue = queue.then(() => push(fn, changed));
   },
 
+  // 저장 대기 중인 것이 모두 DB에 들어갈 때까지 기다림 (알림 보내기 전 등)
+  flush: () => queue,
+
   reset() {
     Object.assign(state, structuredClone(seed));
     if (!remote.enabled) localStorage.setItem(KEY, JSON.stringify(state));

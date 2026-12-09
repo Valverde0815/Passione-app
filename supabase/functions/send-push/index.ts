@@ -1,9 +1,15 @@
-// FC PASSIONE 푸시 알림 발송 (Supabase Edge Function: send-push)
-// 임원 앱에서 공지·투표를 올릴 때 호출 → 알림을 켠 모든 기기로 발송
-// 필요한 Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (private/vapid-keys.txt)
+// FC PASSIONE 푸시 알림 (Supabase Edge Function: send-push)
+//
+// action
+//   custom    임원이 직접 보내는 알림 → 승인된 회원 전체            (임원 로그인 필요)
+//   new_match 새 일정 등록 → 그 경기에 아직 응답 안 한 회원          (임원 로그인 필요)
+//   nightly   매일 밤 10시 (pg_cron) → 다가오는 경기 미응답자 + 내일 경기 '미정'인 사람
+//             (헤더 x-cron-secret 이 Secrets의 CRON_SECRET 과 같아야 함)
+//
+// 필요한 Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, CRON_SECRET  (값: private/ 폴더)
 // SUPABASE_URL · SUPABASE_ANON_KEY · SUPABASE_SERVICE_ROLE_KEY 는 Supabase가 자동으로 넣어 줌
 import webpush from 'npm:web-push@3.6.7';
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -13,6 +19,63 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
+type Match = { id: string; date: string; time?: string; type?: string; opponent?: string; place?: string; status?: string };
+type Payload = { title: string; body: string; url: string; tag?: string };
+
+// ── 경기 날짜·시간 (한국 시간) ──
+const KST = 9 * 3600e3;
+const kstDate = (t = Date.now()) => new Date(t + KST).toISOString().slice(0, 10);
+const started = (m: Match) => Date.now() >= Date.parse(`${m.date}T${m.time || '23:59'}:00+09:00`);
+const open = (m: Match) => m.status !== 'cancelled' && !started(m);
+const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
+const label = (m: Match) => {
+  const d = new Date(`${m.date}T00:00:00+09:00`);
+  const day = `${+m.date.slice(5, 7)}/${+m.date.slice(8, 10)}(${WEEK[new Date(d.getTime() + KST).getUTCDay()]})`;
+  return `${day}${m.time ? ` ${m.time}` : ''} ${m.type === '자체전' ? '자체전' : `vs ${m.opponent || '상대 미정'}`}`;
+};
+
+// ── 데이터 ──
+async function load(admin: SupabaseClient) {
+  const { data: rows, error } = await admin.from('club_data').select('key, data').in('key', ['matches', 'attendance', 'members']);
+  if (error) throw error;
+  const d = Object.fromEntries((rows ?? []).map((r) => [r.key, r.data]));
+  const matches: Match[] = d.matches ?? [];
+  const attendance: Record<string, Record<string, string>> = d.attendance ?? {};
+  const left = new Set((d.members ?? []).filter((m: { left?: boolean }) => m.left).map((m: { id: string }) => m.id));
+  const { data: profiles } = await admin.from('profiles').select('id, member_id, role').in('role', ['member', 'officer']);
+  // 명단과 연결된 현재 회원 (탈퇴자 제외)
+  const people = (profiles ?? []).filter((p) => p.member_id && !left.has(p.member_id));
+  return { matches, attendance, profiles: profiles ?? [], people };
+}
+
+// userId → 보낼 알림들
+async function deliver(admin: SupabaseClient, outbox: Map<string, Payload[]>) {
+  if (!outbox.size) return { users: 0, sent: 0 };
+  const { data: subs, error } = await admin.from('push_subscriptions')
+    .select('endpoint, p256dh, auth, user_id').in('user_id', [...outbox.keys()]);
+  if (error) throw error;
+  let sent = 0;
+  const gone: string[] = [];
+  await Promise.all((subs ?? []).map(async (s) => {
+    for (const p of outbox.get(s.user_id) ?? []) {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          JSON.stringify(p), { TTL: 60 * 60 * 12 });
+        sent++;
+      } catch (e) {
+        const code = (e as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) { gone.push(s.endpoint); break; } // 앱 삭제·알림 해제된 기기
+        console.error('push failed', code, (e as Error).message);
+      }
+    }
+  }));
+  if (gone.length) await admin.from('push_subscriptions').delete().in('endpoint', gone);
+  return { users: new Set((subs ?? []).map((s) => s.user_id)).size, sent, removed: gone.length };
+}
+
+const add = (outbox: Map<string, Payload[]>, user: string, p: Payload) =>
+  outbox.set(user, [...(outbox.get(user) ?? []), p]);
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
@@ -21,39 +84,73 @@ Deno.serve(async (req) => {
   const pub = Deno.env.get('VAPID_PUBLIC_KEY');
   const priv = Deno.env.get('VAPID_PRIVATE_KEY');
   if (!pub || !priv) return json({ error: 'VAPID 키가 Secrets에 없습니다.' }, 500);
-
-  // 1) 보낸 사람이 임원인지 확인 (그 사람의 로그인 토큰으로 is_officer 호출)
-  const authHeader = req.headers.get('Authorization') ?? '';
-  const asUser = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    global: { headers: { Authorization: authHeader } },
-  });
-  const { data: isOfficer, error: authErr } = await asUser.rpc('is_officer');
-  if (authErr || !isOfficer) return json({ error: '임원만 알림을 보낼 수 있습니다.' }, 403);
-
-  // 2) 내용
-  const { title, body, url: path } = await req.json().catch(() => ({}));
-  if (!title) return json({ error: '제목이 없습니다.' }, 400);
-  const payload = JSON.stringify({ title: String(title).slice(0, 100), body: String(body ?? '').slice(0, 300), url: String(path ?? '') });
-
-  // 3) 구독 목록 (서버 키로 읽음) → 발송, 만료된 구독은 정리
-  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const { data: subs, error } = await admin.from('push_subscriptions').select('endpoint, p256dh, auth');
-  if (error) return json({ error: error.message }, 500);
-
   webpush.setVapidDetails('https://valverde0815.github.io/Passione-app/', pub, priv);
-  let sent = 0;
-  const gone: string[] = [];
-  await Promise.all((subs ?? []).map(async (s) => {
-    try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 60 * 60 * 24 });
-      sent++;
-    } catch (e) {
-      const code = (e as { statusCode?: number }).statusCode;
-      if (code === 404 || code === 410) gone.push(s.endpoint); // 앱 삭제·알림 해제된 기기
-      else console.error('push failed', code, (e as Error).message);
-    }
-  }));
-  if (gone.length) await admin.from('push_subscriptions').delete().in('endpoint', gone);
 
-  return json({ sent, failed: (subs?.length ?? 0) - sent - gone.length, removed: gone.length });
+  const input = await req.json().catch(() => ({}));
+  const action = String(input.action ?? 'custom');
+
+  // ── 권한 확인 ──
+  if (action === 'nightly') {
+    const secret = Deno.env.get('CRON_SECRET');
+    if (!secret || req.headers.get('x-cron-secret') !== secret) return json({ error: 'forbidden' }, 403);
+  } else {
+    const asUser = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+    });
+    const { data: isOfficer, error } = await asUser.rpc('is_officer');
+    if (error || !isOfficer) return json({ error: '임원만 알림을 보낼 수 있습니다.' }, 403);
+  }
+
+  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  try {
+    const { matches, attendance, profiles, people } = await load(admin);
+    const outbox = new Map<string, Payload[]>();
+    const answered = (m: Match, memberId: string) => !!attendance[m.id]?.[memberId];
+
+    if (action === 'custom') {
+      const title = String(input.title ?? '').trim().slice(0, 100);
+      if (!title) return json({ error: '제목이 없습니다.' }, 400);
+      const p = { title, body: String(input.body ?? '').slice(0, 300), url: String(input.url ?? '#/notices') };
+      profiles.forEach((u) => add(outbox, u.id, p));
+    } else if (action === 'new_match') {
+      const m = matches.find((x) => x.id === input.match_id);
+      if (!m) return json({ error: '경기를 찾을 수 없습니다. 저장된 뒤 다시 시도해 주세요.' }, 404);
+      if (open(m)) {
+        const p = {
+          title: `📅 새 일정: ${label(m)}`,
+          body: `${m.place ? `📍 ${m.place}\n` : ''}참석 여부를 알려 주세요!`,
+          url: '#/schedule', tag: `match-${m.id}`,
+        };
+        people.filter((u) => !answered(m, u.member_id)).forEach((u) => add(outbox, u.id, p));
+      }
+    } else if (action === 'nightly') {
+      const upcoming = matches.filter(open).sort((a, b) => (a.date + (a.time ?? '')).localeCompare(b.date + (b.time ?? '')));
+      const tomorrow = kstDate(Date.now() + 24 * 3600e3);
+      for (const u of people) {
+        // 1) 아직 응답 안 한 경기
+        const missing = upcoming.filter((m) => !answered(m, u.member_id));
+        if (missing.length) {
+          add(outbox, u.id, {
+            title: '🗳️ 참석 여부를 알려 주세요',
+            body: missing.length === 1 ? `${label(missing[0])}` : `${label(missing[0])} 외 ${missing.length - 1}경기`,
+            url: '#/schedule', tag: 'unanswered',
+          });
+        }
+        // 2) 내일 경기를 '미정'으로 둔 경우
+        upcoming.filter((m) => m.date === tomorrow && attendance[m.id]?.[u.member_id] === 'maybe').forEach((m) =>
+          add(outbox, u.id, {
+            title: '🤔 내일 경기, 참석 여부를 확정해 주세요',
+            body: `${label(m)} — 지금 '미정'으로 되어 있어요`,
+            url: '#/schedule', tag: `maybe-${m.id}`,
+          }));
+      }
+    } else {
+      return json({ error: `알 수 없는 action: ${action}` }, 400);
+    }
+
+    return json({ action, ...(await deliver(admin, outbox)) });
+  } catch (e) {
+    console.error(e);
+    return json({ error: (e as Error).message }, 500);
+  }
 });

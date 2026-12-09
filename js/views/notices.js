@@ -70,7 +70,7 @@ export async function renderNotices(app, editId) {
     }
     if (form.push.checked) {
       msg.textContent = '알림 보내는 중…';
-      const r = await sendPush({ title: `📢 ${row.title}`, body: row.body.slice(0, 120), url: '#/notices' });
+      const r = await sendPush({ action: 'custom', title: `📢 ${row.title}`, body: row.body.slice(0, 120), url: '#/notices' });
       if (r.error) alert(`공지는 올렸지만 알림은 보내지 못했습니다.\n${r.error}`);
     }
     location.hash = '#/notices';

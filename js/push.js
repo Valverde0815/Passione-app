@@ -44,10 +44,11 @@ export async function disablePush() {
   await sub.unsubscribe();
 }
 
-// 임원: 알림 보내기 (Edge Function send-push). 결과 { sent, failed } 또는 { error }
-export async function sendPush({ title, body, url }) {
+// 임원: 알림 보내기 (Edge Function send-push). 결과 { users, sent } 또는 { error }
+// { action: 'custom', title, body, url } — 회원 전체 / { action: 'new_match', match_id } — 그 경기 미응답자
+export async function sendPush(payload) {
   try {
-    const { data, error } = await remote.client.functions.invoke('send-push', { body: { title, body, url } });
+    const { data, error } = await remote.client.functions.invoke('send-push', { body: payload });
     if (error) {
       if (error.context?.status === 404 || error.message.includes('Failed to send')) {
         return { error: '알림 서버(send-push)가 아직 설정되지 않았습니다.' };

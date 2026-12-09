@@ -1,10 +1,10 @@
-// 한 앱, 역할별 기능: 회원(일정·공지·투표·내 정보) + 임원(관리 탭과 편집 기능)
+// 한 앱, 역할별 기능: 회원(일정·공지·내 정보) + 임원(관리 탭과 편집 기능)
 import { renderSchedule } from './views/schedule.js';
 import { renderNotices } from './views/notices.js';
-import { renderPolls } from './views/polls.js';
 import { renderMe } from './views/me.js';
 import { renderAdmin } from './views/admin.js';
 import { renderMembers } from './views/members.js';
+import { renderPushAdmin } from './views/push-admin.js';
 import { renderAttendance } from './views/attendance.js';
 import { renderInsta } from './views/insta.js';
 import { renderDues } from './views/dues.js';
@@ -16,18 +16,17 @@ import { registerServiceWorker } from './push.js';
 import { remote } from './remote.js';
 import { me, setMe } from './me.js';
 
-const MEMBER_ROUTES = { schedule: renderSchedule, notices: renderNotices, polls: renderPolls, me: renderMe };
+const MEMBER_ROUTES = { schedule: renderSchedule, notices: renderNotices, me: renderMe };
 const OFFICER_ROUTES = {
-  admin: renderAdmin, members: renderMembers, attendance: renderAttendance,
+  admin: renderAdmin, members: renderMembers, push: renderPushAdmin, attendance: renderAttendance,
   dues: renderDues, insta: renderInsta, match: renderMatch,
 };
 // 탭에 없는 화면은 어느 탭에 속하는지
-const PARENT = { match: 'schedule', attendance: 'admin', dues: 'admin', insta: 'admin', members: 'admin' };
+const PARENT = { match: 'schedule', attendance: 'admin', dues: 'admin', insta: 'admin', members: 'admin', push: 'admin' };
 
 const TABS = [
   ['schedule', '📅', '일정'],
   ['notices', '📢', '공지'],
-  ['polls', '🗳️', '투표'],
   ['admin', '🛠️', '관리', true],
   ['me', '👤', '내 정보'],
 ];

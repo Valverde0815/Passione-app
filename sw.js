@@ -10,6 +10,7 @@ self.addEventListener('push', (event) => {
     icon: 'assets/icons/icon-192.png',
     badge: 'assets/icons/badge-96.png',
     data: { url: d.url || '' },
+    ...(d.tag ? { tag: d.tag, renotify: true } : {}),
   }));
 });
 

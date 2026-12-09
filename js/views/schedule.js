@@ -5,6 +5,7 @@ import {
 import { matchNotice, resultMsg } from '../messages.js';
 import { scorerLines } from '../players.js';
 import { shareText } from '../share.js';
+import { sendPush } from '../push.js';
 import { me } from '../me.js';
 import { voteBlock, bindVotes } from './vote.js';
 import { renderMemberSchedule } from './schedule-member.js';
@@ -67,6 +68,7 @@ export function renderSchedule(app) {
       <input name="opponent" placeholder="상대팀 (미정이면 비워 두기)" />
       <input name="place" placeholder="장소" required />
       <input name="uniform" placeholder="유니폼 (상의 / 하의 / 스타킹)" />
+      <label class="check"><input type="checkbox" name="push" checked /> 회원들에게 알림 보내기 (참석 여부를 알려 달라고)</label>
       <button type="submit">추가</button>
     </form>
 
@@ -85,8 +87,9 @@ export function renderSchedule(app) {
   const roundWrap = app.querySelector('#round-wrap');
   form.type.addEventListener('change', () => { roundWrap.hidden = !LEAGUE_TYPES.includes(form.type.value); });
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const push = form.push.checked;
     const f = Object.fromEntries(new FormData(form));
     const m = {
       id: newMatchId(f.date, s.matches),
@@ -97,6 +100,11 @@ export function renderSchedule(app) {
     };
     store.update((st) => st.matches.push(m));
     renderSchedule(app);
+    if (push) {
+      await store.flush(); // DB에 저장된 뒤 알림 (알림 서버가 DB에서 경기를 읽음)
+      const r = await sendPush({ action: 'new_match', match_id: m.id });
+      if (r.error) alert(`일정은 추가했지만 알림은 보내지 못했습니다.\n${r.error}`);
+    }
   });
 
   // 임원 본인의 참석 응답 (명단과 연결된 카카오 계정)

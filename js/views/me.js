@@ -11,7 +11,7 @@ export async function renderMe(app) {
   const state = remote.enabled ? await pushState().catch(() => 'unsupported') : 'unsupported';
   const push = {
     on: `<p>🔔 이 기기에서 알림을 받고 있습니다.</p><button class="ghost" id="push-off">알림 끄기</button>`,
-    off: `<p class="meta">새 공지나 투표가 올라오면 이 기기로 알려 드립니다.</p><button id="push-on">🔔 알림 켜기</button>`,
+    off: `<p class="meta">새 일정, 참석 응답 요청, 공지를 이 기기로 알려 드립니다.</p><button id="push-on">🔔 알림 켜기</button>`,
     denied: `<p class="meta">알림이 차단되어 있습니다. ${isIOS() ? '아이폰 설정 → 알림 → PASSIONE' : '브라우저 주소창 왼쪽 자물쇠 → 알림'}에서 허용으로 바꾼 뒤 다시 열어 주세요.</p>`,
     'ios-install': `
       <p class="meta">아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있습니다. (iOS 16.4 이상)</p>
