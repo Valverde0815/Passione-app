@@ -4,6 +4,7 @@ import { remote } from '../remote.js';
 import { me } from '../me.js';
 import { store, escapeHtml, formatDate } from '../store.js';
 import { sendPush } from '../push.js';
+import { regionPicker, bindRegionPickers } from '../regions.js';
 
 const FORMATS = ['축구', '풋살'];
 const LEVELS = ['무관', '상', '중', '하'];
@@ -44,7 +45,8 @@ export async function renderMatching(app) {
             <label>종류<select name="format">${FORMATS.map((x) => `<option>${x}</option>`).join('')}</select></label>
             <label>실력<select name="level">${LEVELS.map((x) => `<option>${x}</option>`).join('')}</select></label>
           </div>
-          <input name="region" placeholder="지역 (예: 서울 강남)" value="${escapeHtml(me.team.region || '')}" maxlength="30" required />
+          <label>경기 지역 (시·도 → 시·군·구)</label>
+          ${regionPicker('region', me.team.region || '', { required: true })}
           <label class="check"><input type="checkbox" name="has_field" checked /> 구장 확보함</label>
           <input name="place" placeholder="구장 이름 (예: 성내유수지)" maxlength="60" />
           <input name="fee" placeholder="비용 (예: 구장비 반반, 무료)" maxlength="60" />
@@ -90,7 +92,7 @@ export async function renderMatching(app) {
           </div>`).join('')}` : ''}
 
       <h2>상대 구하는 팀 <span class="meta">${board.open.length}</span></h2>
-      <input id="filter" placeholder="지역·구장·팀 이름으로 거르기" value="${escapeHtml(filter)}" style="width:100%;margin-bottom:10px" />
+      <input id="filter" placeholder="지역(예: 강남구)·구장·팀 이름으로 거르기" value="${escapeHtml(filter)}" style="width:100%;margin-bottom:10px" />
       ${open.map((p) => `
         <div class="card">
           <div class="meta">${tags(p)} ${p.requests ? `신청 ${p.requests}팀` : ''}</div>
@@ -115,6 +117,7 @@ export async function renderMatching(app) {
   const notify = (payload) => sendPush({ team_id: me.team.id, ...payload }).then((r) => r.error && console.warn(r.error));
 
   app.querySelector('#filter').addEventListener('change', reload);
+  bindRegionPickers(app);
 
   const form = app.querySelector('#post-form');
   form.has_field.addEventListener('change', () => { form.place.disabled = !form.has_field.checked; });

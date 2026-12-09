@@ -3,6 +3,7 @@ import { remote } from '../remote.js';
 import { me } from '../me.js';
 import { escapeHtml } from '../store.js';
 import { splitKits } from './team-settings.js';
+import { regionPicker, bindRegionPickers } from '../regions.js';
 
 // 팀을 바꿀 때는 새로 불러옴 (팀마다 데이터가 다름)
 export function switchTeam(id, hash = '') {
@@ -36,7 +37,8 @@ export function renderTeamFinder(app, { first = false } = {}) {
         <form class="card" id="create">
           <p class="meta">만든 사람이 팀의 첫 임원이 됩니다. 만든 뒤 관리 → 팀 설정에서 초대 코드를 회원들에게 보내세요.</p>
           <input name="team" placeholder="팀 이름 (예: FC 한강)" minlength="2" maxlength="30" required />
-          <input name="region" placeholder="연고지 (예: 서울 강남)" maxlength="30" required />
+          <label>연고지 (시·도 → 시·군·구)</label>
+          ${regionPicker('region', '', { required: true })}
           <input name="kits" placeholder="유니폼 색, 쉼표로 (예: 검정, 흰색)" maxlength="80" required />
           <input name="name" placeholder="내 이름" maxlength="30" required />
           <input name="number" placeholder="내 등번호 (없으면 비워 두기)" inputmode="numeric" maxlength="5" />
@@ -47,6 +49,7 @@ export function renderTeamFinder(app, { first = false } = {}) {
     </div>`;
 
   app.querySelectorAll('[data-switch]').forEach((b) => b.addEventListener('click', () => switchTeam(b.dataset.switch)));
+  bindRegionPickers(app);
 
   const results = app.querySelector('#results');
   app.querySelector('#find').addEventListener('submit', async (e) => {

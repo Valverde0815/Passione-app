@@ -164,3 +164,4 @@ button.apple { background: #000; color: #fff; padding: 14px; font-size: 16px; }
 .kit-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .kit-btns button { padding: 6px 12px; font-size: 14px; }
 .warn-box { background: #fff3cd; border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+.region-picker select { min-width: 0; }
