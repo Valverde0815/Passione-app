@@ -155,3 +155,4 @@ button.danger { color: #c62828; border-color: #f3c1c1; }
 button.apple { background: #000; color: #fff; padding: 14px; font-size: 16px; }
 .login-foot { text-align: center; margin-top: 16px; }
 .login-foot a { color: var(--muted); }
+.login-mark { font-size: 72px; text-align: center; line-height: 1; }

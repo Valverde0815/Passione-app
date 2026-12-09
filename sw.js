@@ -4,8 +4,8 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener('push', (event) => {
   let d = {};
-  try { d = event.data.json(); } catch { d = { title: 'FC PASSIONE', body: event.data?.text() || '' }; }
-  event.waitUntil(self.registration.showNotification(d.title || 'FC PASSIONE', {
+  try { d = event.data.json(); } catch { d = { title: '모두의 축구', body: event.data?.text() || '' }; }
+  event.waitUntil(self.registration.showNotification(d.title || '모두의 축구', {
     body: d.body || '',
     icon: 'assets/icons/icon-192.png',
     badge: 'assets/icons/badge-96.png',
