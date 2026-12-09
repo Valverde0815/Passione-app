@@ -9,3 +9,6 @@
 *.zip
 *:Zone.Identifier
 private/
+
+# 원본 로고(고해상도) — 앱에는 assets/icons/의 변환본만 사용
+/*.png

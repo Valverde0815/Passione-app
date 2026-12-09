@@ -130,3 +130,4 @@ a.admin-link { display: flex; gap: 12px; align-items: center; text-decoration: n
 .admin-link .meta { display: block; }
 details.card > summary { cursor: pointer; list-style: none; }
 ol.guide { padding-left: 20px; line-height: 1.8; font-size: 14px; }
+.login-logo { width: 128px; height: 128px; margin: 0 auto; display: block; }

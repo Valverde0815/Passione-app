@@ -17,6 +17,7 @@ export function renderLogin(app, onDone) {
   const known = Object.keys(KAKAO_ERRORS).find((k) => err.includes(k));
   app.innerHTML = `
     <div class="login">
+      <img class="login-logo" src="assets/icons/logo-256.png" alt="" />
       <p class="login-title">FC PASSIONE</p>
       <p class="meta">일정 확인 · 참석 투표 · 공지 · 투표</p>
       <button id="kakao" class="kakao">카카오로 시작하기</button>
