@@ -4,6 +4,9 @@ import { me } from '../me.js';
 import { escapeHtml } from '../store.js';
 import { shareText } from '../share.js';
 
+// '검정, 흰색 / 핑크' → ['검정', '흰색', '핑크']
+export const splitKits = (s) => [...new Set(String(s || '').split(/[,/·\n]+/).map((x) => x.trim().slice(0, 15)).filter(Boolean))];
+
 const APP_URL = 'https://valverde0815.github.io/Passione-app/';
 
 const invite = (code) => `⚽ ${me.team.name} 앱 가입 안내
@@ -27,8 +30,11 @@ export function renderTeamSettings(app) {
       <button class="ghost" id="regen">코드 새로 만들기 (예전 코드는 막힘)</button>
     </div>
     <h2>팀 정보</h2>
+    <p class="meta">연고지와 유니폼 색은 매칭 때 상대 팀에게 보입니다.</p>
     <form class="card" id="team-form">
       <label>팀 이름<input name="name" value="${escapeHtml(t.name)}" minlength="2" maxlength="30" required style="width:100%;margin-top:4px" /></label>
+      <label>연고지<input name="region" value="${escapeHtml(t.region || '')}" placeholder="예: 서울 강남" maxlength="30" style="width:100%;margin-top:4px" /></label>
+      <label>유니폼 색 (쉼표로 여러 개)<input name="kits" value="${escapeHtml((t.kits || []).join(', '))}" placeholder="예: 검정, 흰색, 핑크" maxlength="80" style="width:100%;margin-top:4px" /></label>
       <label>팀 색 (버튼·강조색)<input type="color" name="color" value="${escapeHtml(t.color || '#FF2EA6')}" style="width:100%;height:44px;margin-top:4px" /></label>
       <button type="submit">저장</button>
       <p class="meta" id="msg"></p>
@@ -43,9 +49,11 @@ export function renderTeamSettings(app) {
     e.preventDefault();
     const name = e.target.name.value.trim();
     const color = e.target.color.value;
-    const { error } = await remote.from('teams').update({ name, color }).eq('id', t.id);
+    const region = e.target.region.value.trim();
+    const kits = splitKits(e.target.kits.value);
+    const { error } = await remote.from('teams').update({ name, color, region, kits }).eq('id', t.id);
     if (error) { app.querySelector('#msg').textContent = `저장하지 못했습니다: ${error.message}`; return; }
-    Object.assign(t, { name, color });
+    Object.assign(t, { name, color, region, kits });
     document.querySelector('.topbar h1').textContent = name;
     document.documentElement.style.setProperty('--red', color);
     app.querySelector('#msg').textContent = '저장했습니다.';

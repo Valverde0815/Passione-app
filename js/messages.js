@@ -31,7 +31,7 @@ export function matchNotice(m, members, att = {}) {
     `⚽ ${dt.getMonth() + 1}/${dt.getDate()}(${w}) ${what}`,
     `📅 일시\n${dt.getMonth() + 1}월 ${dt.getDate()}일 (${w}) ${time}${m.meet ? `\n집합 ${korTime(m.meet)}` : ''}`,
     `📍 장소\n${m.place || '미정'}`,
-    m.uniform ? `👕 유니폼\n${m.uniform}` : '',
+    m.uniform ? `👕 유니폼\n${m.uniform}${m.oppUniform ? ` (상대: ${m.oppUniform})` : ''}` : '',
     `👥 출전 선수\n${players.join('\n') || '-'}`,
     guests.length ? `👤 용병\n${guests.join('\n')}` : '',
     `👉 현재 인원: 총 ${players.length + guests.length}명`,

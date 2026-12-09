@@ -18,6 +18,9 @@ create table if not exists match_posts (
   fee        text not null default '',        -- 비용 (예: 구장비 반반)
   memo       text not null default '',
   contact    text not null default '',        -- 수락된 상대에게만 공개
+  kits       text not null default '',        -- 이번 경기 가능한 옷색
+  home_kit   text not null default '',        -- 매칭 후 정한 옷색 (글 올린 팀)
+  away_kit   text not null default '',        -- 매칭 후 정한 옷색 (신청한 팀)
   status     text not null default 'open' check (status in ('open', 'matched', 'closed')),
   matched_request uuid,
   created_at timestamptz not null default now()
@@ -64,7 +67,7 @@ begin
   return jsonb_build_object(
     'open', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'id', p.id, 'team', t.name, 'date', p.date, 'time', p.time, 'end_time', p.end_time,
+        'id', p.id, 'team', t.name, 'team_region', t.region, 'team_kits', to_jsonb(t.kits), 'kits', p.kits, 'date', p.date, 'time', p.time, 'end_time', p.end_time,
         'place', p.place, 'has_field', p.has_field, 'region', p.region, 'format', p.format,
         'level', p.level, 'fee', p.fee, 'memo', p.memo, 'created_at', p.created_at,
         'requests', (select count(*) from match_requests r where r.post_id = p.id and r.status = 'pending'),
@@ -77,10 +80,10 @@ begin
       select jsonb_agg(jsonb_build_object(
         'id', p.id, 'date', p.date, 'time', p.time, 'end_time', p.end_time, 'place', p.place,
         'has_field', p.has_field, 'region', p.region, 'format', p.format, 'level', p.level,
-        'fee', p.fee, 'memo', p.memo, 'contact', p.contact, 'status', p.status,
+        'fee', p.fee, 'memo', p.memo, 'contact', p.contact, 'status', p.status, 'kits', p.kits,
         'requests', coalesce((
           select jsonb_agg(jsonb_build_object(
-            'id', r.id, 'team', rt.name, 'message', r.message, 'status', r.status, 'created_at', r.created_at,
+            'id', r.id, 'team', rt.name, 'team_region', rt.region, 'team_kits', to_jsonb(rt.kits), 'message', r.message, 'status', r.status, 'created_at', r.created_at,
             'contact', case when r.status = 'accepted' then r.contact end
           ) order by r.created_at)
           from match_requests r join teams rt on rt.id = r.team_id
@@ -90,7 +93,7 @@ begin
       where p.team_id = p_team and p.date >= (now() at time zone 'Asia/Seoul')::date - 30), '[]'::jsonb),
     'applied', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'id', r.id, 'status', r.status, 'message', r.message, 'team', t.name,
+        'id', r.id, 'status', r.status, 'message', r.message, 'team', t.name, 'kits', p.kits,
         'date', p.date, 'time', p.time, 'place', p.place, 'region', p.region, 'format', p.format,
         'contact', case when r.status = 'accepted' then p.contact end
       ) order by p.date desc)
@@ -110,11 +113,11 @@ begin
   if (select count(*) from match_posts where team_id = p_team and status = 'open') >= 10 then
     raise exception '모집 중인 글은 팀당 10개까지입니다';
   end if;
-  insert into match_posts (team_id, author, date, time, end_time, place, has_field, region, format, level, fee, memo, contact)
+  insert into match_posts (team_id, author, date, time, end_time, place, has_field, region, format, level, fee, memo, contact, kits)
   values (p_team, auth.uid(), (p ->> 'date')::date, left(coalesce(p ->> 'time', ''), 5), left(coalesce(p ->> 'end_time', ''), 5),
           left(coalesce(p ->> 'place', ''), 60), coalesce((p ->> 'has_field')::boolean, true), left(coalesce(p ->> 'region', ''), 30),
           left(coalesce(p ->> 'format', '축구'), 10), left(coalesce(p ->> 'level', '무관'), 10), left(coalesce(p ->> 'fee', ''), 60),
-          left(coalesce(p ->> 'memo', ''), 500), left(coalesce(p ->> 'contact', ''), 60))
+          left(coalesce(p ->> 'memo', ''), 500), left(coalesce(p ->> 'contact', ''), 60), left(coalesce(p ->> 'kits', ''), 60))
   returning match_posts.id into v_id;
   return v_id;
 end $$;
@@ -189,3 +192,40 @@ revoke execute on function match_board(uuid), create_match_post(uuid, jsonb), cl
 grant execute on function match_board(uuid), create_match_post(uuid, jsonb), close_match_post(uuid, uuid),
   request_match(uuid, uuid, text, text), cancel_match_request(uuid, uuid), decide_match_request(uuid, uuid, boolean)
   to authenticated;
+
+-- 팀 일정 속 매칭 경기(matchPost = 글 id)의 한 칸 바꾸기 (내부용)
+create or replace function set_match_field(p_team uuid, p_post uuid, p_field text, p_value text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update club_data
+     set data = coalesce((select jsonb_agg(case when m ->> 'matchPost' = p_post::text
+                                                then m || jsonb_build_object(p_field, p_value) else m end order by ord)
+                          from jsonb_array_elements(data) with ordinality e(m, ord)), '[]'::jsonb),
+         version = version + 1, updated_at = now()
+   where team_id = p_team and key = 'matches';
+end $$;
+
+-- 매칭된 경기의 우리 팀 옷색 정하기 → 우리 일정엔 uniform, 상대 일정엔 oppUniform
+create or replace function set_match_kit(p_team uuid, p_post uuid, p_kit text) returns void
+language plpgsql security definer set search_path = public as $$
+declare p match_posts; other uuid; k text := left(trim(coalesce(p_kit, '')), 15);
+begin
+  if not is_team_officer(p_team) then raise exception '팀 임원만 정할 수 있습니다'; end if;
+  select * into p from match_posts where id = p_post;
+  if p.id is null or p.status <> 'matched' then raise exception '매칭된 경기가 아닙니다'; end if;
+  select team_id into other from match_requests where id = p.matched_request;
+  if p_team = p.team_id then
+    update match_posts set home_kit = k where id = p_post;
+  elsif p_team = other then
+    update match_posts set away_kit = k where id = p_post;
+    other := p.team_id;
+  else
+    raise exception '이 경기의 팀이 아닙니다';
+  end if;
+  perform set_match_field(p_team, p_post, 'uniform', k);
+  perform set_match_field(other, p_post, 'oppUniform', k);
+end $$;
+
+revoke execute on function set_match_field(uuid, uuid, text, text) from public, anon, authenticated;
+revoke execute on function set_match_kit(uuid, uuid, text) from public, anon;
+grant execute on function set_match_kit(uuid, uuid, text) to authenticated;

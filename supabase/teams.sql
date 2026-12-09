@@ -11,6 +11,8 @@ create table if not exists teams (
   code       text not null unique,                   -- 초대 코드 (예: K7P-3QX)
   color      text not null default '#FF2EA6',        -- 팀 색 (앱 강조색)
   insta      boolean not null default false,         -- 인스타 게시물 기능 (파시오네만)
+  region     text not null default '',               -- 연고지 (예: 서울 강남)
+  kits       text[] not null default '{}',           -- 유니폼 색 (예: {검정,흰색})
   created_by uuid references auth.users on delete set null,
   created_at timestamptz not null default now()
 );
@@ -147,7 +149,7 @@ create policy "officers write" on notices for all    to authenticated using (is_
 create or replace function my_teams() returns jsonb
 language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object(
-    'id', t.id, 'name', t.name, 'color', t.color, 'insta', t.insta,
+    'id', t.id, 'name', t.name, 'color', t.color, 'insta', t.insta, 'region', t.region, 'kits', to_jsonb(t.kits),
     'code', case when tm.role = 'officer' then t.code end,
     'role', tm.role, 'member_id', tm.member_id,
     'my_name', coalesce(team_member_name(t.id, tm.member_id), tm.req_name, tm.kakao_name),
@@ -190,7 +192,7 @@ begin
 end $$;
 
 -- 새 팀 만들기: 만든 사람 = 임원, 명단 첫 회원
-create or replace function create_team(p_name text, p_my_name text, p_my_number text) returns uuid
+create or replace function create_team(p_name text, p_my_name text, p_my_number text, p_region text default '', p_kits text[] default '{}') returns uuid
 language plpgsql security definer set search_path = public as $$
 declare t uuid; mid text := 'm' || substr(md5(random()::text), 1, 8); meta jsonb := auth.jwt() -> 'user_metadata';
 begin
@@ -200,7 +202,10 @@ begin
   if (select count(*) from teams where created_by = auth.uid() and created_at > now() - interval '1 day') >= 3 then
     raise exception '하루에 만들 수 있는 팀 수를 넘었습니다';
   end if;
-  insert into teams (name, code, created_by) values (left(trim(p_name), 30), new_team_code(), auth.uid()) returning id into t;
+  insert into teams (name, code, created_by, region, kits)
+  values (left(trim(p_name), 30), new_team_code(), auth.uid(), left(trim(coalesce(p_region, '')), 30),
+          coalesce((select array_agg(left(trim(k), 15)) from unnest(p_kits) k where trim(k) <> ''), '{}'))
+  returning id into t;
   insert into club_data (team_id, key, data) values
     (t, 'members', jsonb_build_array(jsonb_build_object('id', mid, 'name', left(trim(p_my_name), 30),
        'number', case when trim(coalesce(p_my_number, '')) ~ '^\d+$' then trim(p_my_number)::int end))),
@@ -264,7 +269,8 @@ begin
     select jsonb_agg(jsonb_build_object(
       'id', g ->> 'id', 'date', g ->> 'date', 'time', g ->> 'time', 'end', g ->> 'end', 'meet', g ->> 'meet',
       'type', g ->> 'type', 'round', g ->> 'round', 'opponent', g ->> 'opponent', 'place', g ->> 'place',
-      'uniform', g ->> 'uniform', 'status', g ->> 'status', 'result', g -> 'result',
+      'uniform', g ->> 'uniform', 'opp_uniform', g ->> 'oppUniform', 'match_post', g ->> 'matchPost',
+      'status', g ->> 'status', 'result', g -> 'result',
       -- 우리 팀 득점자 이름만 (시간 순). 상대 득점·도움·용병 정보는 보내지 않음
       'goals', coalesce((
         select jsonb_agg(case
@@ -325,10 +331,10 @@ end $$;
 -- ───────── 8) 함수 실행 권한 ─────────
 revoke execute on function team_member_name(uuid, text), new_team_code() from public, anon, authenticated;
 revoke execute on function is_team_officer(uuid), is_team_member(uuid), my_teams(), find_team(text),
-  join_team(uuid, text, text), create_team(text, text, text), regen_team_code(uuid), leave_team(uuid),
+  join_team(uuid, text, text), create_team(text, text, text, text, text[]), regen_team_code(uuid), leave_team(uuid),
   delete_account(), link_me(uuid, text), member_schedule(uuid), vote_attendance(uuid, text, text),
   save_push(text, text, text) from public, anon;
 grant execute on function is_team_officer(uuid), is_team_member(uuid), my_teams(), find_team(text),
-  join_team(uuid, text, text), create_team(text, text, text), regen_team_code(uuid), leave_team(uuid),
+  join_team(uuid, text, text), create_team(text, text, text, text, text[]), regen_team_code(uuid), leave_team(uuid),
   delete_account(), link_me(uuid, text), member_schedule(uuid), vote_attendance(uuid, text, text),
   save_push(text, text, text) to authenticated;

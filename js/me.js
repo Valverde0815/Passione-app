@@ -26,7 +26,7 @@ export function setTeams(list, preferred) {
 }
 
 export function useTeam(t) {
-  me.team = t ? { id: t.id, name: t.name, color: t.color, insta: t.insta, code: t.code } : null;
+  me.team = t ? { id: t.id, name: t.name, color: t.color, insta: t.insta, code: t.code, region: t.region || '', kits: t.kits || [] } : null;
   Object.assign(me, {
     role: t?.role || 'none', memberId: t?.member_id || null, name: t?.my_name || '',
     reqName: t?.req_name || '', reqNumber: t?.req_number || '',

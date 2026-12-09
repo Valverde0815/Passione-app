@@ -8,6 +8,7 @@ import { recordList } from './record.js';
 import { shareText } from '../share.js';
 import { sendPush } from '../push.js';
 import { me } from '../me.js';
+import { remote } from '../remote.js';
 import { voteBlock, bindVotes } from './vote.js';
 import { renderMemberSchedule } from './schedule-member.js';
 
@@ -53,6 +54,22 @@ export function renderSchedule(app) {
       <button class="ghost" data-edit="${m.id}">편집 · 기록</button>
     </div>`;
 
+  // 매칭으로 잡힌 경기: 우리 팀 옷색 고르기 (상대 팀 카드에 바로 보임)
+  const sameKit = (a, b) => a && b && a.replace(/\s/g, '') === b.replace(/\s/g, '');
+  const kitBlock = (m) => {
+    if (!m.matchPost) return '';
+    const options = [...new Set([...(me.team.kits || []), m.uniform].filter(Boolean))];
+    return `
+      <div class="kit">
+        <div class="meta">👕 우리 옷색 <b>${escapeHtml(m.uniform || '미정')}</b> · 상대 <b>${escapeHtml(m.oppUniform || '미정')}</b></div>
+        <div class="kit-btns">
+          ${options.map((k) => `<button class="${m.uniform === k ? '' : 'ghost'}" data-kit="${escapeHtml(m.matchPost)}" data-v="${escapeHtml(k)}">${escapeHtml(k)}</button>`).join('')}
+          <button class="ghost" data-kit="${escapeHtml(m.matchPost)}" data-v="">직접 입력</button>
+        </div>
+        ${sameKit(m.uniform, m.oppUniform) ? '<p class="error">⚠ 상대 팀과 같은 색입니다. 다른 색으로 바꿔 주세요.</p>' : ''}
+      </div>`;
+  };
+
   const card = (m, withVote = false) => {
     const st = m.status && m.status !== 'planned' ? m.status : '';
     return `
@@ -65,6 +82,7 @@ export function renderSchedule(app) {
         <div class="title">${escapeHtml(matchLabel(m))}</div>
         <div class="meta">📍 ${escapeHtml(m.place || '장소 미정')}${m.meet ? ` · 집합 ${escapeHtml(m.meet)}` : ''}${m.uniform ? ` · 👕 ${escapeHtml(m.uniform)}` : ''}</div>
         ${m.result ? `<div class="meta">결과 ${m.result.us} : ${m.result.them}${m.record?.goals?.length ? ' · ' + escapeHtml(scorerLines(m.record, s.members, 3).join(', ')) : ''}</div>` : ''}
+        ${withVote ? kitBlock(m) : ''}
         ${withVote ? voteBlock(m, { names: attNames(s.attendance[m.id], s.members), mine: s.attendance[m.id]?.[me.memberId], canVote: !!me.memberId }) : ''}
         <div class="row" style="margin-top:8px">
           <button data-kakao="${m.id}">💬 카톡</button>
@@ -126,6 +144,18 @@ export function renderSchedule(app) {
       if (r.error) alert(`일정은 추가했지만 알림은 보내지 못했습니다.\n${r.error}`);
     }
   });
+
+  // 매칭 경기 옷색 정하기 → 상대 팀 일정에도 반영
+  app.querySelectorAll('[data-kit]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const kit = b.dataset.v || prompt('우리 팀이 입을 옷색을 적어 주세요 (예: 흰색)')?.trim();
+      if (!kit) return;
+      try {
+        await remote.rpc('set_match_kit', { p_team: me.team.id, p_post: b.dataset.kit, p_kit: kit });
+        await store.pull();
+        renderSchedule(app);
+      } catch (e) { alert(`옷색을 저장하지 못했습니다: ${e.message}`); }
+    }));
 
   // 임원 본인의 참석 응답 (명단과 연결된 카카오 계정)
   bindVotes(app, async (matchId, v) => {

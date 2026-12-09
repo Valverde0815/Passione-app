@@ -31,7 +31,7 @@ export async function renderMemberSchedule(app) {
           ${formatDate(m.date)} ${escapeHtml(m.time || '')}${m.end ? `~${escapeHtml(m.end)}` : ''}
         </div>
         <div class="title">${escapeHtml(matchLabel(m))}</div>
-        <div class="meta">📍 ${escapeHtml(m.place || '장소 미정')}${m.meet ? ` · 집합 ${escapeHtml(m.meet)}` : ''}${m.uniform ? ` · 👕 ${escapeHtml(m.uniform)}` : ''}</div>
+        <div class="meta">📍 ${escapeHtml(m.place || '장소 미정')}${m.meet ? ` · 집합 ${escapeHtml(m.meet)}` : ''}${m.uniform ? ` · 👕 ${escapeHtml(m.uniform)}` : ''}${m.opp_uniform ? ` (상대 ${escapeHtml(m.opp_uniform)})` : ''}</div>
         ${m.result ? `<div class="meta">결과 <b>${m.result.us} : ${m.result.them}</b></div>` : ''}
         ${voteBlock(m, { names: m.att, mine: m.mine, canVote: !!data.me })}
       </div>`;
