@@ -12,7 +12,7 @@ body {
   font-family: var(--font);
   background: var(--bg);
   color: var(--dark);
-  padding-bottom: 72px;
+  padding-bottom: calc(72px + env(safe-area-inset-bottom));
 }
 .topbar {
   background: var(--dark);
@@ -30,6 +30,7 @@ h2 { font-size: 18px; margin: 8px 0 12px; }
 .tabbar {
   position: fixed; bottom: 0; left: 0; right: 0;
   display: flex; background: #fff; border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 .tabbar a {
   flex: 1; text-align: center; padding: 8px 0 10px;
@@ -92,3 +93,40 @@ details.archive summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
 .att-btns button.on-paid { background: #1a7f37; color: #fff; border-color: #1a7f37; }
 .att-btns button.on-unpaid { background: #888; color: #fff; border-color: #888; }
 .att-btns button.on-exempt { background: #d4a017; color: #fff; border-color: #d4a017; }
+
+/* ── 로그인 · 가입 ── */
+.login { display: grid; gap: 10px; padding-top: 24px; }
+.login-title { font-size: 26px; font-weight: 700; letter-spacing: 2px; text-align: center; margin: 0; }
+.login > .meta { text-align: center; margin: 0 0 12px; }
+button.kakao { background: #FEE500; color: rgba(0,0,0,.85); padding: 14px; font-size: 16px; }
+.officer-login { margin-top: 24px; }
+.officer-login summary { color: var(--muted); font-size: 13px; text-align: center; cursor: pointer; list-style: none; }
+.officer-login form { margin-top: 10px; }
+.error { color: var(--red); font-size: 14px; }
+
+/* ── 참석 투표 ── */
+.vote { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.vote .summary { margin: 0 0 8px; }
+.vote-btns { display: flex; gap: 6px; }
+.vote-btns button { flex: 1; margin: 0; padding: 10px 0; }
+.names summary { font-size: 13px; color: var(--muted); cursor: pointer; margin-top: 8px; }
+.names p { font-size: 13px; margin: 6px 0; line-height: 1.5; }
+
+/* ── 공지 · 투표 ── */
+.body { white-space: pre-wrap; line-height: 1.55; margin-top: 6px; }
+label.check { display: flex; align-items: center; gap: 6px; color: var(--dark); font-size: 14px; }
+.poll { display: grid; gap: 6px; }
+.poll-opt { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--line);
+  border-radius: 8px; overflow: hidden; color: var(--dark); font-size: 14px; cursor: pointer; }
+.poll-opt.mine { border-color: var(--red); }
+.poll-bar { position: absolute; left: 0; top: 0; bottom: 0; background: #ffe3f3; z-index: 0; }
+.poll-opt > *:not(.poll-bar) { position: relative; z-index: 1; }
+.poll-text { flex: 1; }
+.poll-names { margin: -2px 4px 4px; font-size: 12px; }
+
+/* ── 관리 ── */
+a.admin-link { display: flex; gap: 12px; align-items: center; text-decoration: none; color: inherit; }
+.admin-icon { font-size: 26px; }
+.admin-link .meta { display: block; }
+details.card > summary { cursor: pointer; list-style: none; }
+ol.guide { padding-left: 20px; line-height: 1.8; font-size: 14px; }

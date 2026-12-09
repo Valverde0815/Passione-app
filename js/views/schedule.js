@@ -5,8 +5,20 @@ import {
 import { matchNotice, resultMsg } from '../messages.js';
 import { scorerLines } from '../players.js';
 import { shareText } from '../share.js';
+import { me } from '../me.js';
+import { voteBlock, bindVotes } from './vote.js';
+import { renderMemberSchedule } from './schedule-member.js';
+
+// 응답한 사람 이름 { yes: [...], maybe: [...], no: [...] }
+function attNames(att = {}, members) {
+  const out = { yes: [], maybe: [], no: [] };
+  members.forEach((mb) => out[att[mb.id]]?.push(mb.name));
+  Object.values(out).forEach((l) => l.sort((a, b) => a.localeCompare(b, 'ko')));
+  return out;
+}
 
 export function renderSchedule(app) {
+  if (!me.officer) return renderMemberSchedule(app);
   const s = store.get();
   const matches = sortedMatches();
   const t = today();
@@ -16,7 +28,7 @@ export function renderSchedule(app) {
   const byYear = {};
   past.forEach((m) => (byYear[m.date.slice(0, 4)] ||= []).push(m));
 
-  const card = (m) => {
+  const card = (m, withVote = false) => {
     const st = m.status && m.status !== 'planned' ? m.status : '';
     return `
       <div class="card ${m.status === 'cancelled' ? 'past' : ''}">
@@ -28,6 +40,7 @@ export function renderSchedule(app) {
         <div class="title">${escapeHtml(matchLabel(m))}</div>
         <div class="meta">📍 ${escapeHtml(m.place || '장소 미정')}${m.meet ? ` · 집합 ${escapeHtml(m.meet)}` : ''}${m.uniform ? ` · 👕 ${escapeHtml(m.uniform)}` : ''}</div>
         ${m.result ? `<div class="meta">결과 ${m.result.us} : ${m.result.them}${m.record?.goals?.length ? ' · ' + escapeHtml(scorerLines(m.record, s.members, 3).join(', ')) : ''}</div>` : ''}
+        ${withVote ? voteBlock(m, { names: attNames(s.attendance[m.id], s.members), mine: s.attendance[m.id]?.[me.memberId], canVote: !!me.memberId }) : ''}
         <div class="row" style="margin-top:8px">
           <button data-kakao="${m.id}">💬 카톡</button>
           <button class="ghost" data-att="${m.id}">출석</button>
@@ -58,13 +71,13 @@ export function renderSchedule(app) {
     </form>
 
     <h2>다가오는 경기</h2>
-    ${upcoming.map(card).join('') || '<p class="empty">예정된 경기가 없습니다.</p>'}
+    ${upcoming.map((m) => card(m, true)).join('') || '<p class="empty">예정된 경기가 없습니다.</p>'}
 
     <h2>지난 경기 아카이브 <span class="meta">${past.length}경기</span></h2>
     ${Object.entries(byYear).sort(([a], [b]) => b.localeCompare(a)).map(([year, list], i) => `
       <details class="archive" ${i === 0 ? 'open' : ''}>
         <summary>${year}년 · ${list.length}경기</summary>
-        ${list.map(card).join('')}
+        ${list.map((m) => card(m)).join('')}
       </details>`).join('') || '<p class="empty">지난 경기가 없습니다.</p>'}
   `;
 
@@ -83,6 +96,12 @@ export function renderSchedule(app) {
       uniform: f.uniform.trim(), status: 'planned',
     };
     store.update((st) => st.matches.push(m));
+    renderSchedule(app);
+  });
+
+  // 임원 본인의 참석 응답 (명단과 연결된 카카오 계정)
+  bindVotes(app, async (matchId, v) => {
+    store.update((st) => { (st.attendance[matchId] ||= {})[me.memberId] = v; });
     renderSchedule(app);
   });
 

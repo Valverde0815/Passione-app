@@ -1,19 +1,49 @@
+// 로그인: 카카오(모든 회원·임원) + 비상용 임원 아이디
 import { remote } from '../remote.js';
 import { ID_DOMAIN } from '../config.js';
+import { escapeHtml } from '../store.js';
 
 // 아이디 → 로그인용 이메일 (이메일 전체를 입력하면 그대로)
 const toEmail = (id) => (id.includes('@') ? id : `${id}@${ID_DOMAIN}`).toLowerCase();
 
+const KAKAO_ERRORS = {
+  KOE205: '카카오 동의항목 설정이 필요합니다. 관리자에게 알려 주세요. (KOE205)',
+  KOE006: '카카오 리다이렉트 주소 설정이 맞지 않습니다. 관리자에게 알려 주세요. (KOE006)',
+  KOE004: '카카오 로그인이 꺼져 있습니다. 관리자에게 알려 주세요. (KOE004)',
+};
+
 export function renderLogin(app, onDone) {
+  const err = remote.authError || '';
+  const known = Object.keys(KAKAO_ERRORS).find((k) => err.includes(k));
   app.innerHTML = `
-    <h2>임원 로그인</h2>
-    <form class="card" id="login-form">
-      <input name="id" placeholder="아이디" autocomplete="username" autocapitalize="none" spellcheck="false" required />
-      <input name="password" type="password" placeholder="비밀번호" autocomplete="current-password" required />
-      <button type="submit">로그인</button>
-      <p class="meta" id="msg">계정은 관리자가 만들어 드립니다.</p>
-    </form>
+    <div class="login">
+      <p class="login-title">FC PASSIONE</p>
+      <p class="meta">일정 확인 · 참석 투표 · 공지 · 투표</p>
+      <button id="kakao" class="kakao">카카오로 시작하기</button>
+      ${err ? `<p class="error">${escapeHtml(known ? KAKAO_ERRORS[known] : `로그인에 실패했습니다: ${err}`)}</p>` : ''}
+      <details class="officer-login">
+        <summary>임원 아이디로 로그인</summary>
+        <form class="card" id="login-form">
+          <input name="id" placeholder="아이디" autocomplete="username" autocapitalize="none" spellcheck="false" required />
+          <input name="password" type="password" placeholder="비밀번호" autocomplete="current-password" required />
+          <button type="submit">로그인</button>
+          <p class="meta" id="msg"></p>
+        </form>
+      </details>
+    </div>
   `;
+  app.querySelector('#kakao').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    e.target.textContent = '카카오로 이동 중…';
+    try {
+      await remote.signInWithKakao(); // 카카오 화면으로 이동했다가 돌아오면 다시 boot
+    } catch (x) {
+      e.target.disabled = false;
+      e.target.textContent = '카카오로 시작하기';
+      alert(`카카오 로그인을 시작하지 못했습니다: ${x.message}`);
+    }
+  });
+
   const form = app.querySelector('#login-form');
   const msg = app.querySelector('#msg');
   form.addEventListener('submit', async (e) => {

@@ -1,0 +1,52 @@
+// 내 정보: 계정 상태, 푸시 알림 켜기/끄기, 아이폰 홈 화면 추가 안내
+import { me } from '../me.js';
+import { remote } from '../remote.js';
+import { escapeHtml } from '../store.js';
+import { pushState, enablePush, disablePush, isIOS } from '../push.js';
+
+const ROLE = { officer: '임원', member: '회원' };
+
+export async function renderMe(app) {
+  const state = remote.enabled ? await pushState().catch(() => 'unsupported') : 'unsupported';
+  const push = {
+    on: `<p>🔔 이 기기에서 알림을 받고 있습니다.</p><button class="ghost" id="push-off">알림 끄기</button>`,
+    off: `<p class="meta">새 공지나 투표가 올라오면 이 기기로 알려 드립니다.</p><button id="push-on">🔔 알림 켜기</button>`,
+    denied: `<p class="meta">알림이 차단되어 있습니다. ${isIOS() ? '아이폰 설정 → 알림 → PASSIONE' : '브라우저 주소창 왼쪽 자물쇠 → 알림'}에서 허용으로 바꾼 뒤 다시 열어 주세요.</p>`,
+    'ios-install': `
+      <p class="meta">아이폰은 홈 화면에 추가한 앱에서만 알림을 받을 수 있습니다. (iOS 16.4 이상)</p>
+      <ol class="guide">
+        <li>Safari로 이 주소를 엽니다</li>
+        <li>아래쪽 <b>공유 버튼</b>(네모에 위쪽 화살표)을 누릅니다</li>
+        <li><b>홈 화면에 추가</b> → 추가</li>
+        <li>홈 화면의 <b>PASSIONE</b> 아이콘으로 앱을 열고, 이 화면에서 <b>알림 켜기</b></li>
+      </ol>`,
+    unsupported: `<p class="meta">이 브라우저는 알림을 지원하지 않습니다. ${isIOS() ? 'iOS 16.4 이상으로 업데이트한 뒤 Safari에서 홈 화면에 추가해 주세요.' : '안드로이드는 크롬에서 열어 주세요.'}</p>`,
+  }[state];
+
+  app.innerHTML = `
+    <h2>내 정보</h2>
+    <div class="card">
+      <div class="title">${escapeHtml(me.name || (me.kakao ? '이름 없음' : '임원 공용 계정'))}
+        <span class="badge ${me.officer ? 'red' : ''}">${ROLE[me.role] || ''}</span></div>
+      <div class="meta">${me.kakao ? '카카오 로그인' : '아이디 로그인 (비상용)'}${me.memberId ? ' · 명단 연결됨' : ' · 명단 미연결 (참석 응답 불가)'}</div>
+    </div>
+    <h2>알림</h2>
+    <div class="card">${push}<p class="meta" id="msg"></p></div>
+    ${!isIOS() && state !== 'ios-install' ? `
+      <details class="archive">
+        <summary>홈 화면에 앱처럼 추가하기</summary>
+        <div class="card"><p class="meta">크롬 오른쪽 위 ⋮ → <b>홈 화면에 추가</b> (또는 <b>앱 설치</b>)</p></div>
+      </details>` : ''}
+    <button class="ghost" id="logout2" style="width:100%;margin-top:12px">로그아웃</button>
+  `;
+  const msg = app.querySelector('#msg');
+  app.querySelector('#push-on')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    msg.textContent = '설정 중…';
+    try { await enablePush(); renderMe(app); } catch (x) { msg.textContent = `알림을 켜지 못했습니다: ${x.message}`; e.target.disabled = false; }
+  });
+  app.querySelector('#push-off')?.addEventListener('click', async () => {
+    try { await disablePush(); renderMe(app); } catch (x) { msg.textContent = `알림을 끄지 못했습니다: ${x.message}`; }
+  });
+  app.querySelector('#logout2').addEventListener('click', () => document.getElementById('logout').click());
+}
