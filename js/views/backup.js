@@ -10,10 +10,10 @@ const kb = (n) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Ma
 async function download(id, createdAt) {
   const data = await remote.rpc('get_backup', { p_team: me.team.id, p_id: id });
   const stamp = new Date(createdAt).toISOString().slice(0, 16).replace(/[-:T]/g, '');
-  const blob = new Blob([JSON.stringify({ app: '라커룸', team: me.team.name, created_at: createdAt, ...data }, null, 1)],
+  const blob = new Blob([JSON.stringify({ app: '모두의 라커룸', team: me.team.name, created_at: createdAt, ...data }, null, 1)],
     { type: 'application/json' });
   const a = Object.assign(document.createElement('a'), {
-    href: URL.createObjectURL(blob), download: `라커룸-백업-${me.team.name.replace(/[^\p{L}\p{N}_-]+/gu, '_')}-${stamp}.json`,
+    href: URL.createObjectURL(blob), download: `모두의라커룸-백업-${me.team.name.replace(/[^\p{L}\p{N}_-]+/gu, '_')}-${stamp}.json`,
   });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
