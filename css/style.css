@@ -199,3 +199,15 @@ button.apple { background: #000; color: #fff; padding: 14px; font-size: 16px; bo
 /* 링크·구분선 (어두운 바탕) */
 a { color: var(--red); }
 hr { border: 0; border-top: 1px solid var(--line); }
+
+/* ── 알림 🔔 · 내역 ── */
+#bell { position: relative; display: flex; color: var(--text); padding: 4px; text-decoration: none; }
+#bell[data-count]:not([data-count=""])::after {
+  content: attr(data-count); position: absolute; top: -4px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 99px; background: var(--red); border: 2px solid var(--dark); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+}
+a.alert { display: block; text-decoration: none; color: inherit; }
+a.alert .body { color: var(--muted); font-size: 14px; margin: 4px 0; }
+a.alert.unread { border-color: var(--red); }
+.alerts > p.meta { color: var(--muted); font-size: 13px; text-align: center; }
+a.alert.unread .title::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin: 0 6px 2px 0; }

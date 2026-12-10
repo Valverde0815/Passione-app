@@ -41,6 +41,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let d = {};
   try { d = event.data.json(); } catch { d = { title: '모두의 라커룸', body: event.data?.text() || '' }; }
+  self.clients.matchAll().then((cs) => cs.forEach((c) => c.postMessage('push'))); // 열린 앱의 🔔 숫자 갱신
   event.waitUntil(self.registration.showNotification(d.title || '모두의 라커룸', {
     body: d.body || '',
     icon: 'assets/icons/icon-192.png',

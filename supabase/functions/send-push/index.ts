@@ -1,4 +1,4 @@
-// FC PASSIONE 푸시 알림 (Supabase Edge Function: send-push)
+// 푸시 알림 (Supabase Edge Function: send-push). 보낸 알림은 notifications 표에도 저장 (앱 🔔 내역)
 //
 // action (팀 단위. 알림 제목 앞에 [팀 이름])
 //   custom    임원이 직접 보내는 알림 → 그 팀 승인된 회원 전체      (그 팀 임원 로그인 + team_id)
@@ -25,7 +25,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 type Match = { id: string; date: string; time?: string; type?: string; opponent?: string; place?: string; status?: string };
-type Payload = { title: string; body: string; url: string; tag?: string };
+type Payload = { title: string; body: string; url: string; tag?: string; team?: string };
 
 // ── 경기 날짜·시간 (한국 시간) ──
 const KST = 9 * 3600e3;
@@ -56,9 +56,24 @@ async function load(admin: SupabaseClient, team: string) {
   return { matches, attendance, profiles, people };
 }
 
+// 알림 내역 저장 (앱 위쪽 🔔). 알림을 꺼 둔 사람도 남김
+async function record(admin: SupabaseClient, outbox: Map<string, Payload[]>) {
+  const rows = [...outbox].flatMap(([user, ps]) => ps.map((p) => ({
+    user_id: user, team_id: p.team ?? null, title: p.title, body: p.body, url: p.url, tag: p.tag ?? null,
+  })));
+  // 같은 tag의 예전 알림은 새 것으로 바꿈 (매일 밤 미응답 알림이 쌓이지 않게)
+  const byTag = new Map<string, string[]>();
+  rows.forEach((r) => r.tag && byTag.set(r.tag, [...(byTag.get(r.tag) ?? []), r.user_id]));
+  for (const [tag, users] of byTag) await admin.from('notifications').delete().eq('tag', tag).in('user_id', users);
+  const { error } = await admin.from('notifications').insert(rows);
+  if (error) console.error('notifications insert', error.message);
+  await admin.from('notifications').delete().lt('created_at', new Date(Date.now() - 60 * 864e5).toISOString());
+}
+
 // userId → 보낼 알림들
 async function deliver(admin: SupabaseClient, outbox: Map<string, Payload[]>) {
   if (!outbox.size) return { users: 0, sent: 0 };
+  await record(admin, outbox).catch((e) => console.error('record', e));
   const { data: subs, error } = await admin.from('push_subscriptions')
     .select('endpoint, p256dh, auth, user_id').in('user_id', [...outbox.keys()]);
   if (error) throw error;
@@ -132,7 +147,7 @@ Deno.serve(async (req) => {
     const answered = (m: Match, memberId: string) => !!attendance[m.id]?.[memberId];
     // 여러 팀에 속한 사람을 위해 제목 앞에 [팀 이름], 누르면 그 팀 화면으로
     const add = (o: Map<string, Payload[]>, user: string, p: Payload) =>
-      addTo(o, user, { ...p, title: `[${t.name}] ${p.title}`, url: `?team=${t.id}${p.url}`, tag: p.tag && `${t.id}-${p.tag}` });
+      addTo(o, user, { ...p, title: `[${t.name}] ${p.title}`, url: `?team=${t.id}${p.url}`, tag: p.tag && `${t.id}-${p.tag}`, team: t.id });
 
     if (action === 'custom') {
       const title = String(input.title ?? '').trim().slice(0, 100);
@@ -217,7 +232,7 @@ async function matching(admin: SupabaseClient, action: string, team: string, req
   const officersOf = async (id: string) =>
     ((await admin.from('team_members').select('user_id').eq('team_id', id).eq('role', 'officer')).data ?? []).map((x) => x.user_id);
   const to = (users: string[], teamId: string, p0: Payload) =>
-    users.forEach((u) => addTo(outbox, u, { ...p0, title: `[${nameOf(teamId)}] ${p0.title}`, url: `?team=${teamId}${p0.url}` }));
+    users.forEach((u) => addTo(outbox, u, { ...p0, title: `[${nameOf(teamId)}] ${p0.title}`, url: `?team=${teamId}${p0.url}`, team: teamId }));
 
   if (action === 'match_request') {
     to(await officersOf(p.team_id), p.team_id, {

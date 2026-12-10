@@ -13,6 +13,7 @@ import { renderInsta } from './views/insta.js';
 import { renderDues } from './views/dues.js';
 import { renderMatch } from './views/match.js';
 import { renderLogin } from './views/login.js';
+import { renderAlerts, refreshBell } from './views/alerts.js';
 import { renderJoin } from './views/join.js';
 import { store } from './store.js';
 import { registerServiceWorker } from './push.js';
@@ -21,7 +22,7 @@ import { me, setMe, setTeams } from './me.js';
 import { renderTeamFinder } from './views/teams.js';
 import { renderTeamSettings } from './views/team-settings.js';
 
-const MEMBER_ROUTES = { schedule: renderSchedule, notices: renderNotices, stats: renderStats, me: renderMe, teams: (app) => renderTeamFinder(app) };
+const MEMBER_ROUTES = { schedule: renderSchedule, notices: renderNotices, stats: renderStats, me: renderMe, teams: (app) => renderTeamFinder(app), alerts: renderAlerts };
 const OFFICER_ROUTES = {
   admin: renderAdmin, members: renderMembers, push: renderPushAdmin, attendance: renderAttendance,
   dues: renderDues, insta: renderInsta, match: renderMatch, team: renderTeamSettings, matching: renderMatching, backup: renderBackup,
@@ -42,6 +43,7 @@ const app = document.getElementById('app');
 const tabbar = document.querySelector('.tabbar');
 const statusEl = document.getElementById('status');
 const logoutBtn = document.getElementById('logout');
+const bellBtn = document.getElementById('bell');
 const teamTitle = document.querySelector('.topbar h1');
 
 function routes() {
@@ -140,6 +142,8 @@ function start() {
     .map(([route, icon, label]) => `<a href="#/${route}" data-route="${route}">${icon}<span>${label}</span></a>`)
     .join('');
   tabbar.hidden = false;
+  bellBtn.hidden = !remote.enabled;
+  refreshBell();
   if (started) return router();
   started = true;
   window.addEventListener('hashchange', router);
@@ -148,8 +152,11 @@ function start() {
     try {
       if (me.officer) await store.pull();
       refreshIfIdle(); // 회원 화면은 그릴 때마다 서버에서 새로 받음
+      refreshBell();
     } catch (e) { console.error(e); }
   });
+  // 앱을 연 채로 알림을 받으면 🔔 숫자 갱신 (sw.js가 알려 줌)
+  navigator.serviceWorker?.addEventListener('message', (e) => e.data === 'push' && refreshBell());
   router();
 }
 
