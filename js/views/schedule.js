@@ -9,7 +9,8 @@ import { shareText } from '../share.js';
 import { sendPush } from '../push.js';
 import { me } from '../me.js';
 import { remote } from '../remote.js';
-import { voteBlock, bindVotes } from './vote.js';
+import { voteBlock, bindVotes, nextLabel } from './vote.js';
+import { toast } from '../ui.js';
 import { renderMemberSchedule } from './schedule-member.js';
 import { weatherSlot, fillWeather } from '../weather.js';
 import { autoLocate, searchPlace, setGeo } from '../place.js';
@@ -84,10 +85,11 @@ export function renderSchedule(app) {
       <div class="geo-list" data-geo-list="${m.id}"></div>`;
   };
 
-  const card = (m, withVote = false) => {
+  const card = (m, i) => {
     const st = m.status && m.status !== 'planned' ? m.status : '';
     return `
-      <div class="card ${m.status === 'cancelled' ? 'past' : ''}">
+      <div class="card ${i === 0 ? 'next' : ''} ${m.status === 'cancelled' ? 'past' : ''}">
+        ${i === 0 ? nextLabel(m) : ''}
         <div class="meta">
           <span class="badge ${m.type === '자체전' ? '' : 'red'}">${escapeHtml(typeLabel(m))}</span>
           ${st ? `<span class="badge status-${st}">${MATCH_STATUS[st]}</span>` : ''}
@@ -96,9 +98,9 @@ export function renderSchedule(app) {
         <div class="title">${escapeHtml(matchLabel(m))}</div>
         <div class="meta">📍 ${escapeHtml(m.place || '장소 미정')}${m.meet ? ` · 집합 ${escapeHtml(m.meet)}` : ''}${m.uniform ? ` · 👕 ${escapeHtml(m.uniform)}` : ''}</div>
         ${m.result ? `<div class="meta">결과 ${m.result.us} : ${m.result.them}${m.record?.goals?.length ? ' · ' + escapeHtml(scorerLines(m.record, s.members, 3).join(', ')) : ''}</div>` : ''}
-        ${withVote ? weatherSlot(m, me.team.region) + geoLine(m) : ''}
-        ${withVote ? kitBlock(m) : ''}
-        ${withVote ? voteBlock(m, { names: attNames(s.attendance[m.id], s.members), mine: s.attendance[m.id]?.[me.memberId], canVote: !!me.memberId }) : ''}
+        ${weatherSlot(m, me.team.region)}${geoLine(m)}
+        ${kitBlock(m)}
+        ${voteBlock(m, { names: attNames(s.attendance[m.id], s.members), mine: s.attendance[m.id]?.[me.memberId], canVote: !!me.memberId })}
         <div class="row" style="margin-top:8px">
           <button data-kakao="${m.id}">💬 카톡</button>
           <button class="ghost" data-att="${m.id}">출석</button>
@@ -108,7 +110,8 @@ export function renderSchedule(app) {
   };
 
   app.innerHTML = `
-    <h2>일정 추가</h2>
+    <details class="add-match">
+    <summary>＋ 일정 추가</summary>
     <form class="card" id="match-form">
       <div class="row">
         <label>날짜 <input type="date" name="date" required /></label>
@@ -128,11 +131,12 @@ export function renderSchedule(app) {
       <label class="check"><input type="checkbox" name="push" checked /> 회원들에게 알림 보내기 (참석 여부를 알려 달라고)</label>
       <button type="submit">추가</button>
     </form>
+    </details>
 
-    <h2>다가오는 경기</h2>
-    ${upcoming.map((m) => card(m, true)).join('') || '<p class="empty">예정된 경기가 없습니다.</p>'}
+    ${upcoming.length ? card(upcoming[0], 0) : '<h2>다음 경기</h2><p class="empty">예정된 경기가 없습니다.</p>'}
+    ${upcoming.length > 1 ? `<h2>그다음 일정</h2>${upcoming.slice(1).map((m) => card(m)).join('')}` : ''}
 
-    <h2>경기 기록 <span class="meta">${past.length}경기</span></h2>
+    <h2>지난 경기</h2>
     ${recordList(past.map((m) => ({ ...m, scorers: scorersOf(m) })), recordTools)}
   `;
 
@@ -156,7 +160,7 @@ export function renderSchedule(app) {
     if (push) {
       await store.flush(); // DB에 저장된 뒤 알림 (알림 서버가 DB에서 경기를 읽음)
       const r = await sendPush({ action: 'new_match', team_id: me.team.id, match_id: m.id });
-      if (r.error) alert(`일정은 추가했지만 알림은 보내지 못했습니다.\n${r.error}`);
+      if (r.error) toast(`일정은 추가했지만 알림은 보내지 못했습니다.\n${r.error}`);
     }
   });
 
@@ -169,7 +173,7 @@ export function renderSchedule(app) {
         await remote.rpc('set_match_kit', { p_team: me.team.id, p_post: b.dataset.kit, p_kit: kit });
         await store.pull();
         renderSchedule(app);
-      } catch (e) { alert(`옷색을 저장하지 못했습니다: ${e.message}`); }
+      } catch (e) { toast(`옷색을 저장하지 못했습니다: ${e.message}`); }
     }));
 
   // 임원 본인의 참석 응답 (명단과 연결된 카카오 계정)
@@ -209,12 +213,12 @@ export function renderSchedule(app) {
       const refs = tokens.map((tok) => resolvePlayer(tok, s.members, guests, { allowOwnGoal: true }));
       const unknown = tokens.filter((_, i) => !refs[i]);
       if (unknown.length) {
-        alert(`명단에서 찾지 못했습니다: ${unknown.join(', ')}\n용병 득점은 "편집 · 기록"에서 용병을 먼저 추가해 주세요.`);
+        toast(`명단에서 찾지 못했습니다: ${unknown.join(', ')}\n용병 득점은 "편집 · 기록"에서 용병을 먼저 추가해 주세요.`);
         return;
       }
       const us = +f.us.value;
       const them = +f.them.value;
-      if (refs.length > us) return alert(`득점자가 ${refs.length}명인데 우리 스코어는 ${us}입니다.`);
+      if (refs.length > us) return toast(`득점자가 ${refs.length}명인데 우리 스코어는 ${us}입니다.`);
       if (refs.length < us && !confirm(`우리 ${us}골 중 득점자 ${refs.length}명만 적었습니다. 이대로 저장할까요?`)) return;
       store.update((st) => {
         const x = st.matches.find((y) => y.id === m.id);

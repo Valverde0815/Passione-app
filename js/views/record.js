@@ -3,7 +3,7 @@
 import { formatDate, escapeHtml, matchLabel, typeLabel } from '../store.js';
 
 const OUTCOME = { W: ['승', 'win'], D: ['무', 'draw'], L: ['패', 'loss'] };
-export const outcomeOf = (r) => (r.us > r.them ? 'W' : r.us < r.them ? 'L' : 'D');
+const outcomeOf = (r) => (r.us > r.them ? 'W' : r.us < r.them ? 'L' : 'D');
 
 // ['김민수', '이준호', '김민수'] → '김민수 2골, 이준호' (먼저 넣은 순)
 function scorerSummary(names) {
@@ -45,13 +45,21 @@ function recordCard(m, extra = () => '') {
     </div>`;
 }
 
-// 연도별로 묶은 기록 리스트 (최근 경기부터)
+// 지난 경기 (최근 경기부터): 가까운 RECENT개는 바로, 나머지는 '모두 보기' 안에 연도별로
+const RECENT = 3;
 export function recordList(past, extra) {
+  if (!past.length) return '<p class="empty">지난 경기가 없습니다.</p>';
   const byYear = {};
   past.forEach((m) => (byYear[m.date.slice(0, 4)] ||= []).push(m));
-  return Object.entries(byYear).sort(([a], [b]) => b.localeCompare(a)).map(([year, list], i) => `
-    <details class="archive" ${i === 0 ? 'open' : ''}>
-      <summary>${year}년 <span class="meta">${yearSummary(list)}</span></summary>
-      ${list.map((m) => recordCard(m, extra)).join('')}
-    </details>`).join('') || '<p class="empty">지난 경기가 없습니다.</p>';
+  return `
+    ${past.slice(0, RECENT).map((m) => recordCard(m, extra)).join('')}
+    ${past.length > RECENT ? `
+      <details class="archive all-records">
+        <summary>지난 경기 모두 보기 <span class="meta">${past.length}경기</span></summary>
+        ${Object.entries(byYear).sort(([a], [b]) => b.localeCompare(a)).map(([year, list]) => `
+          <details class="archive">
+            <summary>${year}년 <span class="meta">${yearSummary(list)}</span></summary>
+            ${list.map((m) => recordCard(m, extra)).join('')}
+          </details>`).join('')}
+      </details>` : ''}`;
 }

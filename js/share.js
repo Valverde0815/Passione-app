@@ -1,6 +1,7 @@
 // 카톡/인스타로 "보내기" 공용 기능.
 // - 휴대폰(HTTPS 또는 localhost): 공유 시트가 떠서 카카오톡·인스타그램을 고를 수 있음
 // - 그 외: 클립보드에 복사 → 단톡방에 붙여넣기
+import { toast } from './ui.js';
 
 export async function shareText(text) {
   if (navigator.share) {
@@ -52,7 +53,7 @@ export function copyText(text, silent = false) {
   try { ok = document.execCommand('copy'); } catch { /* 무시 */ }
   ta.remove();
   if (!silent) {
-    if (ok) alert('복사했습니다. 카톡방에 붙여넣기 하세요.');
+    if (ok) toast('복사했습니다. 카톡방에 붙여넣기 하세요.');
     else prompt('아래 내용을 길게 눌러 복사하세요.', text);
   }
 }

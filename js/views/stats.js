@@ -2,6 +2,7 @@
 import { remote } from '../remote.js';
 import { me } from '../me.js';
 import { escapeHtml } from '../store.js';
+import { LOADING } from '../ui.js';
 
 const BOARDS = [
   ['goals', '⚽ 득점', '골'],
@@ -22,7 +23,7 @@ function ranking(players, key) {
 const rankOf = (players, key, id) => ranking(players, key).find((p) => p.id === id)?.rank;
 
 export async function renderStats(app, year = String(new Date().getFullYear())) {
-  if (!app.querySelector('.stats')) app.innerHTML = '<p class="empty">불러오는 중…</p>';
+  if (!app.querySelector('.stats')) app.innerHTML = LOADING;
   let d;
   try {
     d = await remote.rpc('team_stats', { p_team: me.team.id, p_year: year });

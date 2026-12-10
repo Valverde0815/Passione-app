@@ -4,6 +4,7 @@ import { me } from '../me.js';
 import { escapeHtml } from '../store.js';
 import { shareText } from '../share.js';
 import { regionPicker, bindRegionPickers } from '../regions.js';
+import { toast } from '../ui.js';
 
 // '검정, 흰색 / 핑크' → ['검정', '흰색', '핑크']
 export const splitKits = (s) => [...new Set(String(s || '').split(/[,/·\n]+/).map((x) => x.trim().slice(0, 15)).filter(Boolean))];
@@ -46,7 +47,7 @@ export function renderTeamSettings(app) {
   app.querySelector('#share').addEventListener('click', () => shareText(invite(t.code)));
   app.querySelector('#regen').addEventListener('click', async () => {
     if (!confirm('초대 코드를 새로 만들까요? 예전 코드로는 더 이상 가입 신청을 할 수 없습니다.')) return;
-    try { t.code = await remote.rpc('regen_team_code', { p_team: t.id }); renderTeamSettings(app); } catch (x) { alert(x.message); }
+    try { t.code = await remote.rpc('regen_team_code', { p_team: t.id }); renderTeamSettings(app); } catch (x) { toast(x.message); }
   });
   app.querySelector('#team-form').addEventListener('submit', async (e) => {
     e.preventDefault();

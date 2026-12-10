@@ -3,6 +3,7 @@
 import { remote } from '../remote.js';
 import { ID_DOMAIN, APP_NAME, APPLE_LOGIN } from '../config.js';
 import { escapeHtml } from '../store.js';
+import { toast } from '../ui.js';
 
 // 아이디 → 로그인용 이메일 (이메일 전체를 입력하면 그대로)
 const toEmail = (id) => (id.includes('@') ? id : `${id}@${ID_DOMAIN}`).toLowerCase();
@@ -51,12 +52,12 @@ export function renderLogin(app, onDone) {
     } catch (x) {
       e.target.disabled = false;
       e.target.textContent = '카카오로 시작하기';
-      alert(`카카오 로그인을 시작하지 못했습니다: ${x.message}`);
+      toast(`카카오 로그인을 시작하지 못했습니다: ${x.message}`);
     }
   });
 
   app.querySelector('#apple')?.addEventListener('click', async () => {
-    try { await remote.signInWithOAuth('apple'); } catch (x) { alert(`Apple 로그인을 시작하지 못했습니다: ${x.message}`); }
+    try { await remote.signInWithOAuth('apple'); } catch (x) { toast(`Apple 로그인을 시작하지 못했습니다: ${x.message}`); }
   });
   app.querySelector('.login-foot').innerHTML = '<a href="privacy.html" target="_blank">개인정보처리방침</a>';
 

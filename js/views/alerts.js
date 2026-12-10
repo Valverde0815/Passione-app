@@ -2,6 +2,7 @@
 import { remote } from '../remote.js';
 import { me } from '../me.js';
 import { escapeHtml } from '../store.js';
+import { LOADING } from '../ui.js';
 
 const bell = document.getElementById('bell');
 const KEEP = 50; // 최근 몇 개까지 보여줄지
@@ -25,7 +26,7 @@ export async function refreshBell() {
 }
 
 export async function renderAlerts(app) {
-  if (!app.querySelector('.alerts')) app.innerHTML = '<p class="empty">불러오는 중…</p>';
+  if (!app.querySelector('.alerts')) app.innerHTML = LOADING;
   let rows;
   try {
     rows = await remote.cached('alerts', async () => {

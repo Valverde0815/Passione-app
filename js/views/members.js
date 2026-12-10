@@ -3,11 +3,12 @@ import { remote } from '../remote.js';
 import { store, escapeHtml, activeMembers, uid } from '../store.js';
 import { me } from '../me.js';
 import { cleanName } from '../players.js';
+import { toast, LOADING } from '../ui.js';
 
 const ROLE = { pending: '승인 대기', member: '회원', officer: '임원', rejected: '거절' };
 
 export async function renderMembers(app) {
-  if (!app.querySelector('.members-admin')) app.innerHTML = '<p class="empty">불러오는 중…</p>';
+  if (!app.querySelector('.members-admin')) app.innerHTML = LOADING;
   const { data: rows, error } = await remote.from('team_members').select('*').eq('team_id', me.team.id).order('created_at');
   if (error) {
     app.innerHTML = `<p class="empty">회원 정보를 불러오지 못했습니다.<br>${escapeHtml(error.message)}</p>`;
@@ -84,7 +85,7 @@ export async function renderMembers(app) {
   const update = async (id, patch) => {
     const { error: err } = await remote.from('team_members').update({ ...patch, updated_at: new Date().toISOString() })
       .eq('team_id', me.team.id).eq('user_id', id);
-    if (err) alert(`저장하지 못했습니다: ${err.message}`);
+    if (err) toast(`저장하지 못했습니다: ${err.message}`);
     renderMembers(app);
   };
   // 선택한 명단 회원 id. "새 회원으로 추가"면 신청 이름·등번호로 명단에 넣고 그 id
@@ -102,13 +103,13 @@ export async function renderMembers(app) {
     const p = profiles.find((x) => x.id === id);
     card.querySelector('[data-approve]')?.addEventListener('click', () => {
       const mid = linkOf(card, p);
-      if (!mid) return alert('명단에서 누구인지 선택해 주세요.');
+      if (!mid) return toast('명단에서 누구인지 선택해 주세요.');
       if (linked.has(mid) && !confirm('이 회원은 이미 다른 카카오 계정과 연결되어 있습니다. 그래도 연결할까요?')) return;
       update(id, { member_id: mid, role: 'member' });
     });
     card.querySelector('[data-relink]')?.addEventListener('click', () => {
       const mid = linkOf(card, p);
-      if (!mid) return alert('명단에서 누구인지 선택해 주세요.');
+      if (!mid) return toast('명단에서 누구인지 선택해 주세요.');
       update(id, { member_id: mid });
     });
     card.querySelector('[data-role]')?.addEventListener('click', (e) => {
@@ -123,7 +124,7 @@ export async function renderMembers(app) {
     });
     card.querySelector('[data-delete]')?.addEventListener('click', async () => {
       const { error: err } = await remote.from('team_members').delete().eq('team_id', me.team.id).eq('user_id', id);
-      if (err) alert(`삭제하지 못했습니다: ${err.message}`);
+      if (err) toast(`삭제하지 못했습니다: ${err.message}`);
       renderMembers(app);
     });
   });

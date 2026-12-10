@@ -1,5 +1,6 @@
 // 일정 카드의 참석 투표 (회원·임원 공용)
 import { escapeHtml } from '../store.js';
+import { toast } from '../ui.js';
 
 const ATT = { yes: '참석', maybe: '미정', no: '불참' };
 const ICON = { yes: '✅', maybe: '🤔', no: '❌' };
@@ -8,6 +9,14 @@ const ICON = { yes: '✅', maybe: '🤔', no: '❌' };
 export function started(m) {
   return Date.now() >= new Date(`${m.date}T${m.time || '23:59'}:00+09:00`).getTime();
 }
+
+// 다음 경기 카드 위 'D-3 · 오늘 · 내일' (한국 날짜 기준)
+export function dday(m) {
+  const kst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const n = Math.round((Date.parse(m.date) - Date.parse(kst)) / 864e5);
+  return n <= 0 ? '오늘' : n === 1 ? '내일' : `D-${n}`;
+}
+export const nextLabel = (m) => `<div class="next-label">다음 경기 <b>${dday(m)}</b></div>`;
 
 // names: { yes: [이름], maybe: [...], no: [...] }, mine: 내 응답, canVote: 명단과 연결된 계정인지
 export function voteBlock(m, { names = {}, mine, canVote }) {
@@ -41,7 +50,7 @@ export function bindVotes(root, onVote) {
       try {
         await onVote(b.dataset.vote, b.dataset.v);
       } catch (e) {
-        alert(`응답을 저장하지 못했습니다: ${e.message}`);
+        toast(`응답을 저장하지 못했습니다: ${e.message}`);
         group.forEach((x) => (x.disabled = false));
       }
     }));

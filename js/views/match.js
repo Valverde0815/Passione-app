@@ -3,6 +3,7 @@
 import { store, uid, formatDate, escapeHtml, matchLabel, MATCH_TYPES, LEAGUE_TYPES, MATCH_STATUS } from '../store.js';
 import { resolvePlayer, resolveList, playerLabel, refText, sameRef } from '../players.js';
 import { PITCH } from '../insta/layout.js';
+import { toast } from '../ui.js';
 
 // 포메이션 배치 칸의 선택값 <-> 선수 참조
 const refKey = (ref) => (ref?.m ? `m:${ref.m}` : ref?.g ? `g:${ref.g}` : '');
@@ -300,14 +301,14 @@ export function renderMatch(app, matchId) {
       });
       location.hash = '#/schedule';
     } else if (el.id === 'save') {
-      if (save()) alert('저장했습니다.');
+      if (save()) toast('저장했습니다.');
     } else if (el.id === 'save-insta') {
       if (save()) location.hash = `#/insta/${match.id}`;
     }
   });
 
   function save() {
-    if (!draft.date) { alert('날짜를 입력해 주세요.'); return false; }
+    if (!draft.date) { toast('날짜를 입력해 주세요.'); return false; }
     const guestsClean = draft.guests.filter((g) => g.name);
     const starters = list(draft.starters);
     const subs = list(draft.subs);
@@ -328,7 +329,7 @@ export function renderMatch(app, matchId) {
       ...(draft.captain.trim() && !captain ? [draft.captain] : []),
     ];
     if (missing.length) {
-      alert(`명단에 없는 선수가 있습니다: ${missing.join(', ')}\n\n이름/번호를 고치거나 빨간 칸을 눌러 용병으로 추가해 주세요.`);
+      toast(`명단에 없는 선수가 있습니다: ${missing.join(', ')}\n\n이름/번호를 고치거나 빨간 칸을 눌러 용병으로 추가해 주세요.`);
       return false;
     }
 

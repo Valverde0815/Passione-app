@@ -40,10 +40,11 @@ h2 { font-size: 18px; margin: 14px 0 12px; padding-left: 10px; border-left: 3px 
 }
 .tabbar a {
   flex: 1; text-align: center; padding: 8px 0 10px;
-  text-decoration: none; color: var(--muted); font-size: 20px;
+  text-decoration: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px;
 }
-.tabbar a span { display: block; font-size: 12px; }
+.tabbar a span { display: block; font-size: 11px; }
 .tabbar a.active { color: var(--red); font-weight: 700; }
+.tabbar a.active .icon { stroke-width: 2.3; }
 
 .card {
   background: var(--card); border-radius: 12px; padding: 14px;
@@ -127,7 +128,7 @@ label.check { display: flex; align-items: center; gap: 6px; color: var(--text); 
 
 /* ── 관리 ── */
 a.admin-link { display: flex; gap: 12px; align-items: center; text-decoration: none; color: inherit; }
-.admin-icon { font-size: 26px; }
+.admin-icon { display: flex; color: var(--red); }
 .admin-link .meta { display: block; }
 details.card > summary { cursor: pointer; list-style: none; }
 ol.guide { padding-left: 20px; line-height: 1.8; font-size: 14px; }
@@ -201,7 +202,8 @@ a { color: var(--red); }
 hr { border: 0; border-top: 1px solid var(--line); }
 
 /* ── 알림 🔔 · 내역 ── */
-#bell { position: relative; display: flex; color: var(--text); padding: 4px; text-decoration: none; }
+.top-icon { position: relative; display: flex; color: var(--text); padding: 4px; text-decoration: none; }
+.top-icon.active { color: var(--red); }
 #bell[data-count]:not([data-count=""])::after {
   content: attr(data-count); position: absolute; top: -4px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px;
   border-radius: 99px; background: var(--red); border: 2px solid var(--dark); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
@@ -211,3 +213,27 @@ a.alert .body { color: var(--muted); font-size: 14px; margin: 4px 0; }
 a.alert.unread { border-color: var(--red); }
 .alerts > p.meta { color: var(--muted); font-size: 13px; text-align: center; }
 a.alert.unread .title::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin: 0 6px 2px 0; }
+
+/* ── 일정: 다음 경기 카드 · 일정 추가 ── */
+.card.next { border: 1px solid var(--red); background: linear-gradient(160deg, rgba(255, 46, 166, .16), var(--card) 55%); margin-top: 14px; }
+.card.next .title { font-size: 22px; margin: 6px 0; }
+.next-label { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; color: var(--red); margin-bottom: 8px; letter-spacing: 1px; }
+.next-label b { background: var(--red); color: #fff; border-radius: 99px; padding: 2px 12px; font-size: 15px; letter-spacing: 0; }
+details.add-match { margin-top: 12px; }
+details.add-match > summary { list-style: none; cursor: pointer; text-align: center; padding: 10px; border: 1px dashed var(--line); border-radius: 12px; color: var(--red); font-weight: 700; }
+details.add-match[open] > summary { margin-bottom: 10px; }
+details.all-records > summary { text-align: center; padding: 12px 0; }
+
+/* ── 아래 안내창 (alert 대신) ── */
+.toasts { position: fixed; left: 12px; right: 12px; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 20; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
+.toast { pointer-events: auto; max-width: 480px; background: #2a1e25; color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px;
+  font-size: 14px; line-height: 1.45; white-space: pre-line; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); animation: toast-in .2s ease-out; }
+.toast.error { border-color: #ff6b81; }
+.toast.out { opacity: 0; transform: translateY(8px); transition: .25s; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* ── 불러오는 중 틀 ── */
+.skeleton .card { display: grid; gap: 10px; }
+.skeleton i { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--card2), #2c2028, var(--card2)); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; }
+.skeleton i:nth-child(1) { width: 40%; } .skeleton i:nth-child(2) { width: 75%; height: 18px; } .skeleton i:nth-child(3) { width: 55%; }
+@keyframes shimmer { to { background-position: -200% 0; } }

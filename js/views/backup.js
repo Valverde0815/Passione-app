@@ -2,6 +2,7 @@
 import { remote } from '../remote.js';
 import { me } from '../me.js';
 import { store, escapeHtml } from '../store.js';
+import { toast, LOADING } from '../ui.js';
 
 const KIND = { auto: '자동', manual: '직접', before_restore: '되돌리기 직전' };
 const when = (t) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' });
@@ -20,7 +21,7 @@ async function download(id, createdAt) {
 }
 
 export async function renderBackup(app) {
-  if (!app.querySelector('.backup')) app.innerHTML = '<p class="empty">불러오는 중…</p>';
+  if (!app.querySelector('.backup')) app.innerHTML = LOADING;
   let list;
   try {
     list = await remote.rpc('list_backups', { p_team: me.team.id });
@@ -52,7 +53,7 @@ export async function renderBackup(app) {
 
   const busy = async (btn, fn) => {
     btn.disabled = true;
-    try { await fn(); } catch (e) { alert(e.message); } finally { btn.disabled = false; }
+    try { await fn(); } catch (e) { toast(e.message); } finally { btn.disabled = false; }
   };
   app.querySelector('#now').addEventListener('click', (e) => busy(e.target, async () => {
     await store.flush();
@@ -69,7 +70,7 @@ export async function renderBackup(app) {
       await store.flush();
       await remote.rpc('restore_backup', { p_team: me.team.id, p_id: +b.dataset.restore });
       await store.pull();
-      alert('되돌렸습니다. (공지는 그대로 둡니다)');
+      toast('되돌렸습니다. (공지는 그대로 둡니다)');
       renderBackup(app);
     })));
 }

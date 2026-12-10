@@ -21,6 +21,7 @@ import { remote } from './remote.js';
 import { me, setMe, setTeams } from './me.js';
 import { renderTeamFinder } from './views/teams.js';
 import { renderTeamSettings } from './views/team-settings.js';
+import { icon, LOADING } from './ui.js';
 
 const MEMBER_ROUTES = { schedule: renderSchedule, notices: renderNotices, stats: renderStats, me: renderMe, teams: (app) => renderTeamFinder(app), alerts: renderAlerts };
 const OFFICER_ROUTES = {
@@ -28,15 +29,15 @@ const OFFICER_ROUTES = {
   dues: renderDues, insta: renderInsta, match: renderMatch, team: renderTeamSettings, matching: renderMatching, backup: renderBackup,
 };
 // 탭에 없는 화면은 어느 탭에 속하는지
-const PARENT = { match: 'schedule', attendance: 'admin', dues: 'admin', insta: 'admin', members: 'admin', push: 'admin', team: 'admin', backup: 'admin', teams: 'me' };
+const PARENT = { match: 'schedule', attendance: 'admin', dues: 'admin', insta: 'admin', members: 'admin', push: 'admin', team: 'admin', backup: 'admin' };
 
+// 일정이 가운데: 회원 3칸(공지·일정·기록), 임원 5칸(공지·매칭·일정·기록·관리). 내 정보는 위쪽 오른쪽
 const TABS = [
-  ['schedule', '📅', '일정'],
-  ['notices', '📢', '공지'],
-  ['stats', '📊', '기록'],
-  ['matching', '🤝', '매칭', true],
-  ['admin', '🛠️', '관리', true],
-  ['me', '👤', '내 정보'],
+  ['notices', '공지'],
+  ['matching', '매칭', true],
+  ['schedule', '일정'],
+  ['stats', '기록'],
+  ['admin', '관리', true],
 ];
 
 const app = document.getElementById('app');
@@ -44,6 +45,9 @@ const tabbar = document.querySelector('.tabbar');
 const statusEl = document.getElementById('status');
 const logoutBtn = document.getElementById('logout');
 const bellBtn = document.getElementById('bell');
+const meLink = document.getElementById('me-link');
+bellBtn.innerHTML = icon('bell');
+meLink.innerHTML = icon('me');
 const teamTitle = document.querySelector('.topbar h1');
 
 function routes() {
@@ -62,6 +66,8 @@ function router() {
   const { route, param } = currentRoute();
   const tab = PARENT[route] || route;
   tabbar.querySelectorAll('a').forEach((a) => a.classList.toggle('active', a.dataset.route === tab));
+  meLink.classList.toggle('active', route === 'me' || route === 'teams');
+  bellBtn.classList.toggle('active', route === 'alerts');
   routes()[route](app, param);
 }
 
@@ -80,7 +86,7 @@ async function boot() {
     setMe({ role: 'officer' }); // 혼자 쓰기 모드: 이 브라우저 = 임원
     return start();
   }
-  app.innerHTML = '<p class="empty">불러오는 중…</p>';
+  app.innerHTML = LOADING;
   await remote.init();
   if (!(await remote.session())) {
     tabbar.hidden = true;
@@ -138,10 +144,12 @@ async function boot() {
 }
 
 function start() {
-  tabbar.innerHTML = TABS.filter(([, , , officerOnly]) => !officerOnly || me.officer)
-    .map(([route, icon, label]) => `<a href="#/${route}" data-route="${route}">${icon}<span>${label}</span></a>`)
+  tabbar.innerHTML = TABS.filter(([, , officerOnly]) => !officerOnly || me.officer)
+    .map(([route, label]) => `<a href="#/${route}" data-route="${route}">${icon(route)}<span>${label}</span></a>`)
     .join('');
   tabbar.hidden = false;
+  logoutBtn.hidden = true;
+  meLink.hidden = false;
   bellBtn.hidden = !remote.enabled;
   refreshBell();
   if (started) return router();

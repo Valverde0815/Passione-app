@@ -4,6 +4,7 @@ import { me } from '../me.js';
 import { escapeHtml } from '../store.js';
 import { shareText } from '../share.js';
 import { sendPush } from '../push.js';
+import { toast, LOADING } from '../ui.js';
 
 const dateText = (iso) => {
   const d = new Date(iso);
@@ -12,7 +13,7 @@ const dateText = (iso) => {
 const kakaoText = (n) => `📢 [공지] ${n.title}\n\n${n.body}`.trim();
 
 export async function renderNotices(app, editId) {
-  if (!app.querySelector('.notices')) app.innerHTML = '<p class="empty">불러오는 중…</p>';
+  if (!app.querySelector('.notices')) app.innerHTML = LOADING;
   let data;
   try {
     data = await remote.cached(`notices:${me.team.id}`, async () => {
@@ -77,7 +78,7 @@ export async function renderNotices(app, editId) {
     if (form.push.checked) {
       msg.textContent = '알림 보내는 중…';
       const r = await sendPush({ action: 'custom', team_id: me.team.id, title: `📢 ${row.title}`, body: row.body.slice(0, 120), url: '#/notices' });
-      if (r.error) alert(`공지는 올렸지만 알림은 보내지 못했습니다.\n${r.error}`);
+      if (r.error) toast(`공지는 올렸지만 알림은 보내지 못했습니다.\n${r.error}`);
     }
     location.hash = '#/notices';
     renderNotices(app);
@@ -91,7 +92,7 @@ export async function renderNotices(app, editId) {
     b.addEventListener('click', async () => {
       if (!confirm('이 공지를 삭제할까요?')) return;
       const { error: err } = await remote.from('notices').delete().eq('id', b.dataset.del);
-      if (err) alert(`삭제하지 못했습니다: ${err.message}`);
+      if (err) toast(`삭제하지 못했습니다: ${err.message}`);
       renderNotices(app);
     }));
 }

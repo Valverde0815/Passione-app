@@ -6,6 +6,7 @@ import { shareText } from '../share.js';
 import { remote } from '../remote.js';
 import { me } from '../me.js';
 import { sendPush } from '../push.js';
+import { toast } from '../ui.js';
 
 const STATUS = { paid: '납부 완료', unpaid: '미납', exempt: '면제' };
 const thisYear = () => String(new Date().getFullYear());
@@ -116,7 +117,7 @@ export function renderDues(app, year = thisYear()) {
       });
     sendBtn.addEventListener('click', async () => {
       const ids = boxes.filter((b) => b.checked && !b.disabled).map((b) => b.dataset.remind);
-      if (!ids.length) { alert('알림 받을 사람을 골라 주세요.'); return; }
+      if (!ids.length) { toast('알림 받을 사람을 골라 주세요.'); return; }
       if (!confirm(`${year}년 회비 안내 알림을 ${ids.length}명에게 보낼까요?`)) return;
       sendBtn.disabled = true;
       await store.flush(); // 방금 바꾼 납부 상태가 저장된 뒤에 보냄
@@ -132,7 +133,7 @@ export function renderDues(app, year = thisYear()) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
     store.update((st) => Object.assign(st.dues, { amount: +f.amount, deadline: f.deadline, account: f.account.trim() }));
-    alert('저장했습니다.');
+    toast('저장했습니다.');
     rerender();
   });
 }

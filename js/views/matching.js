@@ -5,6 +5,7 @@ import { me } from '../me.js';
 import { store, escapeHtml, formatDate } from '../store.js';
 import { sendPush } from '../push.js';
 import { regionPicker, bindRegionPickers } from '../regions.js';
+import { toast, LOADING } from '../ui.js';
 
 const FORMATS = ['축구', '풋살'];
 const LEVELS = ['무관', '상', '중', '하'];
@@ -16,7 +17,7 @@ const where = (p) => [p.region, p.has_field === false ? '구장 미확보' : p.p
 const tags = (p) => `<span class="badge red">${escapeHtml(p.format)}</span><span class="badge">실력 ${escapeHtml(p.level)}</span>`;
 
 export async function renderMatching(app) {
-  if (!app.querySelector('.matching')) app.innerHTML = '<p class="empty">불러오는 중…</p>';
+  if (!app.querySelector('.matching')) app.innerHTML = LOADING;
   let board;
   try {
     board = await remote.rpc('match_board', { p_team: me.team.id });
@@ -113,7 +114,7 @@ export async function renderMatching(app) {
     </div>`;
 
   const reload = () => renderMatching(app);
-  const run = async (fn, ok) => { try { const r = await fn(); ok?.(r); reload(); } catch (e) { alert(e.message); } };
+  const run = async (fn, ok) => { try { const r = await fn(); ok?.(r); reload(); } catch (e) { toast(e.message); } };
   const notify = (payload) => sendPush({ team_id: me.team.id, ...payload }).then((r) => r.error && console.warn(r.error));
 
   app.querySelector('#filter').addEventListener('change', reload);
@@ -145,7 +146,7 @@ export async function renderMatching(app) {
         return r;
       }, () => {
         notify({ action: 'match_decided', request_id: b.dataset.accept });
-        alert('매칭 완료! 일정에 경기가 추가됐습니다. 상대 팀 연락처는 이 화면에서 볼 수 있어요.');
+        toast('매칭 완료! 일정에 경기가 추가됐습니다. 상대 팀 연락처는 이 화면에서 볼 수 있어요.');
       });
     }));
   app.querySelectorAll('[data-decline]').forEach((b) =>

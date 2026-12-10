@@ -1,6 +1,7 @@
 import { store, uid, sortedMatches, nextMatch, formatDate, escapeHtml, matchLabel, activeMembers } from '../store.js';
 import { attendanceMsg, matchNotice } from '../messages.js';
 import { shareText, copyText } from '../share.js';
+import { toast } from '../ui.js';
 
 const LABELS = { yes: '참석', maybe: '미정', no: '불참' };
 
@@ -125,7 +126,7 @@ export function renderAttendance(app, matchId) {
     const name = f.name.trim();
     const dup = members.find((mb) => mb.name === name || String(mb.number) === String(+f.number));
     if (dup) {
-      alert(`이미 명단에 있습니다: #${dup.number} ${dup.name}\n(이름과 등번호는 겹치지 않아야 이름/번호로 선수를 찾을 수 있습니다)`);
+      toast(`이미 명단에 있습니다: #${dup.number} ${dup.name}\n(이름과 등번호는 겹치지 않아야 이름/번호로 선수를 찾을 수 있습니다)`);
       return;
     }
     store.update((st) => st.members.push({ id: uid(), name, number: +f.number }));

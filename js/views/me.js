@@ -5,6 +5,7 @@ import { escapeHtml, activeMembers } from '../store.js';
 import { copyText } from '../share.js';
 import { switchTeam } from './teams.js';
 import { pushState, enablePush, disablePush, isIOS } from '../push.js';
+import { toast } from '../ui.js';
 
 const ROLE = { officer: '임원', member: '회원' };
 const DUES = { paid: '✅ 납부 완료', exempt: '🙏 면제', unpaid: '❌ 미납' };
@@ -30,7 +31,7 @@ async function showMyDues(box) {
 export async function renderMe(app) {
   const state = remote.enabled ? await pushState().catch(() => 'unsupported') : 'unsupported';
   const push = {
-    on: `<p>🔔 이 기기에서 알림을 받고 있습니다.</p><button class="ghost" id="push-off">알림 끄기</button>`,
+    on: '<p>🔔 이 기기에서 알림을 받고 있습니다.</p>', // 끄기 버튼은 두지 않음 (끄려면 휴대폰 설정에서)
     off: `<p class="meta">새 일정, 참석 응답 요청, 공지를 이 기기로 알려 드립니다.</p><button id="push-on">🔔 알림 켜기</button>`,
     denied: `<p class="meta">알림이 차단되어 있습니다. ${isIOS() ? '아이폰 설정 → 알림 → 이 앱' : '브라우저 주소창 왼쪽 자물쇠 → 알림'}에서 허용으로 바꾼 뒤 다시 열어 주세요.</p>`,
     'ios-install': `
@@ -93,27 +94,28 @@ export async function renderMe(app) {
   const msg = app.querySelector('#msg');
   app.querySelector('#link-me')?.addEventListener('click', async () => {
     const id = app.querySelector('#link-select').value;
-    if (!id) return alert('명단에서 본인을 선택해 주세요.');
+    if (!id) return toast('명단에서 본인을 선택해 주세요.');
     try {
       await remote.rpc('link_me', { p_team: me.team.id, p_member: id });
       switchTeam(me.team.id, '#/me'); // 다시 불러오기
-    } catch (x) { alert(`연결하지 못했습니다: ${x.message}`); }
+    } catch (x) { toast(`연결하지 못했습니다: ${x.message}`); }
   });
   app.querySelector('#push-on')?.addEventListener('click', async (e) => {
     e.target.disabled = true;
     msg.textContent = '설정 중…';
     try { await enablePush(); renderMe(app); } catch (x) { msg.textContent = `알림을 켜지 못했습니다: ${x.message}`; e.target.disabled = false; }
   });
-  app.querySelector('#push-off')?.addEventListener('click', async () => {
-    try { await disablePush(); renderMe(app); } catch (x) { msg.textContent = `알림을 끄지 못했습니다: ${x.message}`; }
+  app.querySelector('#logout2').addEventListener('click', async () => {
+    await remote.signOut();
+    location.hash = '';
+    location.reload();
   });
-  app.querySelector('#logout2').addEventListener('click', () => document.getElementById('logout').click());
   if (remote.enabled && me.memberId) showMyDues(app.querySelector('#my-dues'));
   app.querySelectorAll('[data-switch]').forEach((b) => b.addEventListener('click', () => switchTeam(b.dataset.switch)));
   app.querySelector('#leave')?.addEventListener('click', async () => {
     if (!confirm(`${me.team.name}에서 나갈까요? 다시 들어오려면 가입 신청부터 해야 합니다.`)) return;
     try { await remote.rpc('leave_team', { p_team: me.team.id }); localStorage.removeItem('passione-team'); location.href = location.pathname; }
-    catch (x) { alert(x.message); }
+    catch (x) { toast(x.message); }
   });
   app.querySelector('#delete-account').addEventListener('click', async () => {
     if (!confirm('정말 탈퇴할까요? 계정이 삭제되고 되돌릴 수 없습니다.')) return;
@@ -125,6 +127,6 @@ export async function renderMe(app) {
       localStorage.clear();
       alert('탈퇴했습니다. 이용해 주셔서 감사합니다.');
       location.href = location.pathname;
-    } catch (x) { alert(`탈퇴하지 못했습니다: ${x.message}`); }
+    } catch (x) { toast(`탈퇴하지 못했습니다: ${x.message}`); }
   });
 }
