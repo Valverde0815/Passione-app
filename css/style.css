@@ -1,35 +1,41 @@
 :root {
-  --red: #FF2EA6; /* 팀 컬러 (PPT 템플릿) */
-  --dark: #0F080C;
-  --bg: #f5f5f5;
-  --card: #fff;
-  --muted: #777;
-  --line: #e2e2e2;
+  /* 파시오네 검정·핑크 (PPT 템플릿·엠블럼 기준). --red는 팀 색으로 바뀜 */
+  --red: #FF2EA6;
+  --dark: #0F080C;        /* 바탕 검정 */
+  --bg: #0B0709;
+  --card: #18111A;
+  --card2: #21171F;       /* 입력칸·눌린 버튼 */
+  --text: #F4EDF1;
+  --muted: #9D8C96;
+  --line: #2E2229;
+  color-scheme: dark;
+  accent-color: var(--red);  /* 체크박스·라디오 */
 }
 * { box-sizing: border-box; }
 body {
   margin: 0;
   font-family: var(--font);
-  background: var(--bg);
-  color: var(--dark);
+  background: var(--bg) radial-gradient(120% 340px at 50% -120px, rgba(255, 46, 166, .22), transparent 70%) no-repeat fixed;
+  color: var(--text);
   padding-bottom: calc(72px + env(safe-area-inset-bottom));
 }
 .topbar {
   background: var(--dark);
   color: #fff;
   padding: 14px 16px;
-  border-bottom: 4px solid var(--red);
+  border-bottom: 2px solid var(--red);
+  position: sticky; top: 0; z-index: 5;
 }
 .topbar { display: flex; align-items: center; gap: 10px; }
-.topbar h1 { margin: 0; font-size: 20px; letter-spacing: 2px; flex: 1; }
-#status { font-size: 12px; color: #bbb; }
-#logout { padding: 4px 10px; font-size: 12px; background: transparent; color: #fff; border-color: #555; }
+.topbar h1 { margin: 0; font-size: 20px; letter-spacing: 2px; flex: 1; text-transform: uppercase; }
+#status { font-size: 12px; color: var(--muted); }
+#logout { padding: 4px 10px; font-size: 12px; background: transparent; color: var(--text); border: 1px solid var(--line); }
 main { max-width: 640px; margin: 0 auto; padding: 16px; }
-h2 { font-size: 18px; margin: 8px 0 12px; }
+h2 { font-size: 18px; margin: 14px 0 12px; padding-left: 10px; border-left: 3px solid var(--red); line-height: 1.2; }
 
 .tabbar {
   position: fixed; bottom: 0; left: 0; right: 0;
-  display: flex; background: #fff; border-top: 1px solid var(--line);
+  display: flex; background: rgba(15, 8, 12, .96); border-top: 1px solid var(--line); z-index: 5;
   padding-bottom: env(safe-area-inset-bottom);
 }
 .tabbar a {
@@ -40,25 +46,28 @@ h2 { font-size: 18px; margin: 8px 0 12px; }
 .tabbar a.active { color: var(--red); font-weight: 700; }
 
 .card {
-  background: var(--card); border-radius: 10px; padding: 14px;
-  margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.06);
+  background: var(--card); border-radius: 12px; padding: 14px;
+  margin-bottom: 10px; border: 1px solid var(--line);
 }
 .card .meta { color: var(--muted); font-size: 13px; }
 .card .title { font-weight: 700; margin: 4px 0; }
 .badge {
   display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px;
-  background: var(--dark); color: #fff; margin-right: 6px;
+  background: var(--line); color: var(--text); margin-right: 6px;
 }
-.badge.red { background: var(--red); }
+.badge.red { background: var(--red); color: #fff; }
 .past { opacity: .6; }
 
 form.card { display: grid; gap: 8px; }
 input, select, textarea, button {
   font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
 }
+input, select, textarea { background: var(--card2); color: var(--text); }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--red); }
+input::placeholder, textarea::placeholder { color: var(--muted); }
 textarea { min-height: 80px; resize: vertical; }
 button { background: var(--red); color: #fff; border: none; font-weight: 700; cursor: pointer; }
-button.ghost { background: #fff; color: var(--dark); border: 1px solid var(--line); }
+button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; }
 
@@ -67,10 +76,10 @@ button.ghost { background: #fff; color: var(--dark); border: 1px solid var(--lin
   padding: 8px 0; border-bottom: 1px solid var(--line);
 }
 .att-row:last-child { border-bottom: none; }
-.att-btns button { padding: 6px 10px; margin-left: 4px; background: #fff; color: var(--dark); border: 1px solid var(--line); }
+.att-btns button { padding: 6px 10px; margin-left: 4px; background: transparent; color: var(--text); border: 1px solid var(--line); }
 .att-btns button.on-yes { background: #1a7f37; color: #fff; border-color: #1a7f37; }
 .att-btns button.on-maybe { background: #d4a017; color: #fff; border-color: #d4a017; }
-.att-btns button.on-no { background: #888; color: #fff; border-color: #888; }
+.att-btns button.on-no { background: #5a4a53; color: #fff; border-color: #5a4a53; }
 .summary { font-size: 14px; margin: 8px 0; }
 
 canvas { width: 100%; height: auto; border-radius: 10px; display: block; margin: 10px 0; }
@@ -82,21 +91,21 @@ label input[type=number] { width: 100%; margin-top: 4px; }
 [hidden] { display: none !important; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .chip { font-size: 13px; padding: 3px 8px; border-radius: 99px; font-weight: 400; }
-.chip.ok { background: #e8f5ec; color: #1a7f37; }
-.chip.bad { background: #fdecee; color: var(--red); border: 1px dashed var(--red); }
+.chip.ok { background: rgba(46, 160, 90, .18); color: #6fdc98; }
+.chip.bad { background: rgba(255, 46, 166, .12); color: var(--red); border: 1px dashed var(--red); }
 .warn p { color: var(--red); font-size: 13px; margin: 4px 0; }
 .badge.status-done { background: #1a7f37; }
-.badge.status-unconfirmed { background: #888; }
-.badge.status-cancelled { background: #bbb; }
+.badge.status-unconfirmed { background: #5a4a53; }
+.badge.status-cancelled { background: #3a2d34; color: var(--muted); }
 details.archive { margin-bottom: 10px; }
 details.archive summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
 .att-btns button.on-paid { background: #1a7f37; color: #fff; border-color: #1a7f37; }
-.att-btns button.on-unpaid { background: #888; color: #fff; border-color: #888; }
+.att-btns button.on-unpaid { background: #5a4a53; color: #fff; border-color: #5a4a53; }
 .att-btns button.on-exempt { background: #d4a017; color: #fff; border-color: #d4a017; }
 
 /* ── 로그인 · 가입 ── */
-.login { display: grid; gap: 10px; padding-top: 24px; }
-.login-title { font-size: 26px; font-weight: 700; letter-spacing: 2px; text-align: center; margin: 0; }
+.login { display: grid; gap: 10px; padding-top: 40px; }
+.login-title { font-size: 28px; font-weight: 700; letter-spacing: 4px; text-align: center; margin: 6px 0 0; }
 .login > .meta { text-align: center; margin: 0 0 12px; }
 button.kakao { background: #FEE500; color: rgba(0,0,0,.85); padding: 14px; font-size: 16px; }
 .officer-login { margin-top: 24px; }
@@ -114,12 +123,12 @@ button.kakao { background: #FEE500; color: rgba(0,0,0,.85); padding: 14px; font-
 
 /* ── 공지 · 투표 ── */
 .body { white-space: pre-wrap; line-height: 1.55; margin-top: 6px; }
-label.check { display: flex; align-items: center; gap: 6px; color: var(--dark); font-size: 14px; }
+label.check { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 14px; }
 .poll { display: grid; gap: 6px; }
 .poll-opt { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--line);
-  border-radius: 8px; overflow: hidden; color: var(--dark); font-size: 14px; cursor: pointer; }
+  border-radius: 8px; overflow: hidden; color: var(--text); font-size: 14px; cursor: pointer; }
 .poll-opt.mine { border-color: var(--red); }
-.poll-bar { position: absolute; left: 0; top: 0; bottom: 0; background: #ffe3f3; z-index: 0; }
+.poll-bar { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255, 46, 166, .18); z-index: 0; }
 .poll-opt > *:not(.poll-bar) { position: relative; z-index: 1; }
 .poll-text { flex: 1; }
 .poll-names { margin: -2px 4px 4px; font-size: 12px; }
@@ -138,8 +147,8 @@ ol.guide { padding-left: 20px; line-height: 1.8; font-size: 14px; }
 .score b { display: block; font-size: 26px; letter-spacing: 1px; }
 .outcome { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 10px; border-radius: 99px; color: #fff; }
 .outcome.win { background: var(--red); }
-.outcome.draw { background: #888; }
-.outcome.loss { background: var(--dark); }
+.outcome.draw { background: #5a4a53; }
+.outcome.loss { background: #3a2d34; }
 .scorers { margin-top: 8px; font-size: 14px; }
 details.quick { margin-top: 8px; }
 details.quick summary { cursor: pointer; color: var(--red); font-weight: 700; font-size: 14px; }
@@ -151,11 +160,11 @@ details.quick form { display: grid; gap: 8px; margin-top: 8px; }
 details.archive summary .meta { font-weight: 400; margin-left: 6px; }
 .invite-code { font-size: 32px; font-weight: 700; letter-spacing: 4px; text-align: center; padding: 8px 0; color: var(--red); }
 a.ghost-link { display: block; text-align: center; padding: 10px 0 2px; color: var(--red); font-weight: 700; text-decoration: none; }
-button.danger { color: #c62828; border-color: #f3c1c1; }
-button.apple { background: #000; color: #fff; padding: 14px; font-size: 16px; }
+button.danger { color: #ff6b81; border-color: #5c2a36; }
+button.apple { background: #000; color: #fff; padding: 14px; font-size: 16px; border: 1px solid #3a3a3a; }
 .login-foot { text-align: center; margin-top: 16px; }
 .login-foot a { color: var(--muted); }
-.login-mark { width: 88px; height: 88px; margin: 0 auto; display: block; border-radius: 22px; }
+.login-mark { width: 96px; height: 96px; margin: 0 auto; display: block; border-radius: 24px; box-shadow: 0 0 0 1px var(--line), 0 8px 40px rgba(255, 46, 166, .35); }
 
 /* ── 매칭 ── */
 .request { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
@@ -163,7 +172,7 @@ button.apple { background: #000; color: #fff; padding: 14px; font-size: 16px; }
 .kit { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .kit-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .kit-btns button { padding: 6px 12px; font-size: 14px; }
-.warn-box { background: #fff3cd; border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+.warn-box { background: rgba(255, 196, 0, .1); color: #ffd666; border-radius: 8px; padding: 10px 12px; font-size: 14px; }
 .region-picker select { min-width: 0; }
 
 /* ── 날씨 ── */
@@ -194,4 +203,8 @@ button.apple { background: #000; color: #fff; padding: 14px; font-size: 16px; }
 .geo-pick { text-align: left; font-size: 13px; }
 
 /* 인터넷이 약해 보관해 둔 내용을 보여줄 때 */
-.offline-bar { background: #FFF4CC; color: #5c4a00; font-size: 13px; text-align: center; padding: 8px 12px; }
+.offline-bar { background: rgba(255, 196, 0, .12); color: #ffd666; font-size: 13px; text-align: center; padding: 8px 12px; }
+
+/* 링크·구분선 (어두운 바탕) */
+a { color: var(--red); }
+hr { border: 0; border-top: 1px solid var(--line); }
