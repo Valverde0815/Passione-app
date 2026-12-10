@@ -13,7 +13,7 @@ export const ID_DOMAIN = 'fcpassione.app';
 export const VAPID_PUBLIC_KEY = 'BBl0ysNSSIC5Ttdo-LQrwULAiQkvnndKQfyMsLQLe5cLGeVxTVSfE2yD8AeI1VLwUfdeMsiPmQbxAAQicahG-wg';
 
 // 앱 이름 (로그인 화면). 스토어에 올릴 이름이 정해지면 여기와 manifest.webmanifest, index.html의 <title>을 바꾸세요.
-export const APP_NAME = '모두의 축구';
+export const APP_NAME = '라커룸';
 
 // Apple 로그인: 앱스토어 출시 때 필수 (카카오 로그인을 제공하므로).
 // Supabase → Authentication → Providers → Apple 설정을 마친 뒤 true로 바꾸세요.
