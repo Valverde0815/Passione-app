@@ -4,8 +4,50 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 const TABLE = 'club_data';
 let sb = null;
 
+// 인터넷이 약할 때: 마지막으로 받은 내용을 이 기기에 보관해 두었다가 보여줌 (읽기 전용)
+const CACHE = 'lr-cache:';
+const READ_RPCS = new Set(['my_teams', 'member_schedule', 'team_stats']);
+const isNetworkError = (e) => !navigator.onLine || /fetch|network|load failed|timed? ?out/i.test(e?.message || String(e));
+function saveCache(key, value) {
+  try { localStorage.setItem(CACHE + key, JSON.stringify(value)); } catch { /* 저장 공간 부족 등은 무시 */ }
+}
+function loadCache(key) {
+  try { const raw = localStorage.getItem(CACHE + key); return raw ? JSON.parse(raw) : undefined; } catch { return undefined; }
+}
+export function clearCache() {
+  Object.keys(localStorage).filter((k) => k.startsWith(CACHE)).forEach((k) => localStorage.removeItem(k));
+}
+
+// 서버 요청 → 성공하면 보관, 연결 문제로 실패하면 보관본 (없으면 원래 오류)
+async function cached(key, load) {
+  try {
+    const value = await load();
+    saveCache(key, value);
+    return value;
+  } catch (e) {
+    const old = isNetworkError(e) ? loadCache(key) : undefined;
+    if (old === undefined) throw e;
+    remote.markOffline();
+    return old;
+  }
+}
+
 export const remote = {
   enabled: !!(SUPABASE_URL && SUPABASE_ANON_KEY),
+  offline: false,
+
+  // 화면 위에 "마지막으로 불러온 내용" 안내. 연결이 돌아오면 사라짐
+  markOffline() {
+    if (this.offline) return;
+    this.offline = true;
+    const bar = document.createElement('div');
+    bar.className = 'offline-bar';
+    bar.textContent = '인터넷 연결이 약해 마지막으로 불러온 내용을 보여주고 있어요';
+    document.body.prepend(bar);
+    window.addEventListener('online', () => { this.offline = false; bar.remove(); }, { once: true });
+  },
+
+  cached,
 
   async init() {
     if (sb) return;
@@ -38,9 +80,12 @@ export const remote = {
 
   // 서버 함수 호출 (supabase/member.sql). 실패하면 한국어 메시지 그대로 던짐
   async rpc(name, args) {
-    const { data, error } = await sb.rpc(name, args);
-    if (error) throw new Error(error.message);
-    return data;
+    const call = async () => {
+      const { data, error } = await sb.rpc(name, args);
+      if (error) throw new Error(error.message);
+      return data;
+    };
+    return READ_RPCS.has(name) ? cached(`rpc:${name}:${JSON.stringify(args || {})}`, call) : call();
   },
 
   from(table) { return sb.from(table); },
@@ -56,6 +101,7 @@ export const remote = {
   },
 
   async signOut() {
+    clearCache();
     await sb.auth.signOut();
   },
 
@@ -63,11 +109,13 @@ export const remote = {
   team: null,
 
   async fetch(keys) {
-    let q = sb.from(TABLE).select('key, data, version').eq('team_id', this.team);
-    if (keys) q = q.in('key', keys);
-    const { data, error } = await q;
-    if (error) throw error;
-    return data;
+    return cached(`club:${this.team}:${keys || 'all'}`, async () => {
+      let q = sb.from(TABLE).select('key, data, version').eq('team_id', this.team);
+      if (keys) q = q.in('key', keys);
+      const { data, error } = await q;
+      if (error) throw error;
+      return data;
+    });
   },
 
   async insert(rows) {

@@ -13,9 +13,15 @@ const kakaoText = (n) => `📢 [공지] ${n.title}\n\n${n.body}`.trim();
 
 export async function renderNotices(app, editId) {
   if (!app.querySelector('.notices')) app.innerHTML = '<p class="empty">불러오는 중…</p>';
-  const { data, error } = await remote.from('notices').select('*').eq('team_id', me.team.id)
-    .order('pinned', { ascending: false }).order('created_at', { ascending: false });
-  if (error) {
+  let data;
+  try {
+    data = await remote.cached(`notices:${me.team.id}`, async () => {
+      const res = await remote.from('notices').select('*').eq('team_id', me.team.id)
+        .order('pinned', { ascending: false }).order('created_at', { ascending: false });
+      if (res.error) throw res.error;
+      return res.data;
+    });
+  } catch (error) {
     app.innerHTML = `<p class="empty">공지를 불러오지 못했습니다.<br>${escapeHtml(error.message)}</p>`;
     return;
   }

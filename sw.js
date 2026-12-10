@@ -1,13 +1,41 @@
-// 서비스 워커: 푸시 알림 받기 + 알림 누르면 앱 열기 + 앱 파일 업데이트 확인 (오프라인 캐시는 하지 않음)
+// 서비스 워커: 푸시 알림 받기 + 알림 누르면 앱 열기 + 앱 파일 보관(인터넷이 약해도 앱이 열리게)
+const FILES = 'lockerroom-files-v1';
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== FILES) await caches.delete(k); // 예전 보관본 정리
+  await self.clients.claim();
+})()));
 
-// 앱 파일은 매번 서버에 "바뀌었는지" 확인 (GitHub Pages는 10분 캐시 → 업데이트가 늦게 보이는 문제 방지)
-// 안 바뀌었으면 304로 바로 끝나서 느려지지 않음. 저장(오프라인 캐시)은 하지 않음
+// 앱 파일: 항상 서버에 "바뀌었는지" 먼저 확인 (GitHub Pages는 10분 캐시 → 업데이트가 늦게 보이는 문제 방지)
+// 받은 파일은 보관해 두고, 서버가 4초 안에 답이 없거나 연결이 안 되면 보관본으로 엶
+// 서버 데이터(Supabase)는 여기서 다루지 않음 → js/remote.js가 마지막으로 받은 내용을 따로 보관
+const SLOW = 4000;
+const LIB = 'https://cdn.jsdelivr.net/';   // Supabase 라이브러리
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  event.respondWith(fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).catch(() => fetch(req)));
+  const url = new URL(req.url);
+  const own = url.origin === self.location.origin;
+  if (req.method !== 'GET' || !(own || req.url.startsWith(LIB))) return;
+  const key = own ? url.origin + url.pathname : req.url; // ?code= 같은 로그인 주소도 같은 파일로
+  event.respondWith((async () => {
+    const cache = await caches.open(FILES);
+    const net = fetch(own ? req.url : req, own ? { cache: 'no-cache', credentials: 'same-origin' } : undefined)
+      .then((res) => {
+        if (res.ok) cache.put(key, res.clone());
+        return res;
+      });
+    const late = new Promise((resolve) => setTimeout(resolve, SLOW));
+    try {
+      const res = await Promise.race([net, late]);
+      if (res) return res;
+    } catch { /* 연결 안 됨 → 보관본 */ }
+    const saved = await cache.match(key);
+    if (saved) {
+      net.catch(() => {}); // 늦게라도 받으면 다음을 위해 보관만
+      return saved;
+    }
+    return net; // 보관본이 없으면 서버 응답을 끝까지 기다림
+  })());
 });
 
 self.addEventListener('push', (event) => {

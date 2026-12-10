@@ -192,3 +192,6 @@ button.apple { background: #000; color: #fff; padding: 14px; font-size: 16px; }
 .geo-list { display: grid; gap: 6px; margin-top: 6px; }
 .geo-list:empty { display: none; }
 .geo-pick { text-align: left; font-size: 13px; }
+
+/* 인터넷이 약해 보관해 둔 내용을 보여줄 때 */
+.offline-bar { background: #FFF4CC; color: #5c4a00; font-size: 13px; text-align: center; padding: 8px 12px; }
