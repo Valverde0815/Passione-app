@@ -121,17 +121,9 @@ button.kakao { background: #FEE500; color: rgba(0,0,0,.85); padding: 14px; font-
 .names summary { font-size: 13px; color: var(--muted); cursor: pointer; margin-top: 8px; }
 .names p { font-size: 13px; margin: 6px 0; line-height: 1.5; }
 
-/* ── 공지 · 투표 ── */
+/* ── 공지 ── */
 .body { white-space: pre-wrap; line-height: 1.55; margin-top: 6px; }
 label.check { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 14px; }
-.poll { display: grid; gap: 6px; }
-.poll-opt { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--line);
-  border-radius: 8px; overflow: hidden; color: var(--text); font-size: 14px; cursor: pointer; }
-.poll-opt.mine { border-color: var(--red); }
-.poll-bar { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255, 46, 166, .18); z-index: 0; }
-.poll-opt > *:not(.poll-bar) { position: relative; z-index: 1; }
-.poll-text { flex: 1; }
-.poll-names { margin: -2px 4px 4px; font-size: 12px; }
 
 /* ── 관리 ── */
 a.admin-link { display: flex; gap: 12px; align-items: center; text-decoration: none; color: inherit; }
@@ -139,7 +131,6 @@ a.admin-link { display: flex; gap: 12px; align-items: center; text-decoration: n
 .admin-link .meta { display: block; }
 details.card > summary { cursor: pointer; list-style: none; }
 ol.guide { padding-left: 20px; line-height: 1.8; font-size: 14px; }
-.login-logo { width: 128px; height: 128px; margin: 0 auto; display: block; }
 
 /* ── 경기 기록 ── */
 .record-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }

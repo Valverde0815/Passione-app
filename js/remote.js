@@ -14,7 +14,7 @@ function saveCache(key, value) {
 function loadCache(key) {
   try { const raw = localStorage.getItem(CACHE + key); return raw ? JSON.parse(raw) : undefined; } catch { return undefined; }
 }
-export function clearCache() {
+function clearCache() {
   Object.keys(localStorage).filter((k) => k.startsWith(CACHE)).forEach((k) => localStorage.removeItem(k));
 }
 

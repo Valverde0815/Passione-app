@@ -66,7 +66,7 @@ function forecast([lat, lon]) {
 }
 
 // 경기 위치: 임원이 정한 장소 좌표(m.geo) → 없으면 경기 지역·팀 연고지(시·군·구)
-export function matchSpot(m, teamRegion) {
+function matchSpot(m, teamRegion) {
   if (m.geo?.lat) return { at: [m.geo.lat, m.geo.lng], label: m.geo.name || m.place };
   const region = m.region || teamRegion;
   const at = coordsOf(region);

@@ -187,7 +187,7 @@ export const MATCH_STATUS = {
   cancelled: '취소',
 };
 
-export const isIntra = (m) => m.type === '자체전';
+const isIntra = (m) => m.type === '자체전';
 
 export function matchLabel(m) {
   return isIntra(m) ? '자체전' : `vs ${m.opponent || '상대 미정'}`;

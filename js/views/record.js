@@ -6,7 +6,7 @@ const OUTCOME = { W: ['승', 'win'], D: ['무', 'draw'], L: ['패', 'loss'] };
 export const outcomeOf = (r) => (r.us > r.them ? 'W' : r.us < r.them ? 'L' : 'D');
 
 // ['김민수', '이준호', '김민수'] → '김민수 2골, 이준호' (먼저 넣은 순)
-export function scorerSummary(names) {
+function scorerSummary(names) {
   const count = new Map();
   names.filter(Boolean).forEach((n) => count.set(n, (count.get(n) || 0) + 1));
   return [...count].map(([n, c]) => (c > 1 ? `${n} ${c}골` : n)).join(', ');
@@ -21,7 +21,7 @@ function yearSummary(list) {
 }
 
 // extra(m): 임원용 버튼·입력칸 html
-export function recordCard(m, extra = () => '') {
+function recordCard(m, extra = () => '') {
   const r = m.result;
   const cancelled = m.status === 'cancelled';
   const scorers = scorerSummary(m.scorers || []);

@@ -1,7 +1,7 @@
 // 일정 카드의 참석 투표 (회원·임원 공용)
 import { escapeHtml } from '../store.js';
 
-export const ATT = { yes: '참석', maybe: '미정', no: '불참' };
+const ATT = { yes: '참석', maybe: '미정', no: '불참' };
 const ICON = { yes: '✅', maybe: '🤔', no: '❌' };
 
 // 경기 시작 시각(한국 시간)이 지나면 응답 마감. 시작 시각이 없으면 그날 23:59

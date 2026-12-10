@@ -26,7 +26,6 @@ export const C = {
 
 export const TEAM_NAME = 'FC PASSIONE';
 export const EST = 'EST. 2022';
-export const HANDLE = '@fc_passione'; // 실제 인스타 계정으로 바꾸세요
 
 // 이미지 위 대회명: 구분 → 표시 이름 (라운드는 뒤에 "1R"처럼 붙음)
 export const COMPETITION = {

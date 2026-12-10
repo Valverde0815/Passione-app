@@ -5,7 +5,7 @@ import { remote } from './remote.js';
 import { VAPID_PUBLIC_KEY } from './config.js';
 
 export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-export const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 // 앱 시작 때 등록 (캐시는 하지 않음 → 업데이트가 바로 반영됨)
