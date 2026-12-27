@@ -1,5 +1,5 @@
 // 인스타 이미지 그리기 (경기 예고 · 라인업 · 결과) — 위치·크기·색은 layout.js (PPT 템플릿 값)
-import { SIZE, FONT, C, TEAM_NAME, EST, COMPETITION, LINEUP, RESULT, PREVIEW, PITCH } from './layout.js';
+import { SIZE, FONT, C, TEAM_NAME, EST, COMPETITION, LINEUP, RESULT, PREVIEW, PITCH, formationSlots } from './layout.js';
 import { playerInfo, cleanName } from '../players.js';
 import { formatDate } from '../store.js';
 
@@ -36,7 +36,7 @@ function playersSorted(refs, members, guests) {
 export const POSTS = [
   { kind: 'preview', label: '경기 예고', ready: () => true },
   { kind: 'lineupList', label: '라인업 (리스트형)', ready: (m) => !!m.record?.starters?.length, need: '선발 명단' },
-  { kind: 'lineupPitch', label: '라인업 (포메이션)', ready: (m) => !!PITCH.formations[m.record?.formation] && m.record?.slots?.some(Boolean), need: '포메이션과 포지션 배치' },
+  { kind: 'lineupPitch', label: '라인업 (포메이션)', ready: (m) => !!formationSlots(m.record?.formation) && m.record?.slots?.some(Boolean), need: '포메이션과 포지션 배치' },
   { kind: 'result', label: '경기 결과', ready: (m) => !!m.result, need: '스코어' },
 ];
 
@@ -98,7 +98,7 @@ function pitch(ctx, { match, members }) {
   text(ctx, Pt.opponent, `VS ${upper(match.opponent) || 'TBD'}`);
 
   const pl = Pt.player;
-  Pt.formations[r.formation].forEach((slot, i) => {
+  formationSlots(r.formation).forEach((slot, i) => {
     const ref = (r.slots || [])[i];
     const p = ref && playerInfo(ref, members, guests);
     if (!p) return;
@@ -106,7 +106,7 @@ function pitch(ctx, { match, members }) {
     const cx = slot.x + pl.d / 2;
     const cy = slot.y + pl.d / 2;
     circle(ctx, cx, cy, pl.d / 2, pl.fill, pl.ring, pl.ringWidth);
-    text(ctx, { box: { x: slot.x, y: slot.y, w: pl.d, h: pl.d }, align: 'ctr', ...pl.num }, numText(p) || '-');
+    text(ctx, { box: { x: slot.x, y: slot.y, w: pl.d, h: pl.d }, align: 'ctr', ...pl.num }, numText(p)); // 용병 등 번호 없으면 빈 원
     const pt = pl.plate;
     const box = { x: slot.x + pt.dx, y: slot.y + pt.dy, w: pt.w, h: pt.h };
     roundRect(ctx, box.x, box.y, box.w, box.h, pt.radius, pt.fill, pt.ring, pt.ringWidth);

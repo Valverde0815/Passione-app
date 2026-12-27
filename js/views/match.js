@@ -2,12 +2,15 @@
 // 선수는 이름이나 등번호로 입력 → 명단(또는 이 경기 용병)의 선수로 연결됩니다.
 import { store, uid, formatDate, escapeHtml, matchLabel, MATCH_TYPES, LEAGUE_TYPES, MATCH_STATUS } from '../store.js';
 import { resolvePlayer, resolveList, playerLabel, refText, sameRef } from '../players.js';
-import { PITCH } from '../insta/layout.js';
+import { FORMATIONS, formationSlots } from '../insta/layout.js';
 import { toast } from '../ui.js';
 
 // 포메이션 배치 칸의 선택값 <-> 선수 참조
 const refKey = (ref) => (ref?.m ? `m:${ref.m}` : ref?.g ? `g:${ref.g}` : '');
 const keyRef = (key) => (key.startsWith('m:') ? { m: key.slice(2) } : key.startsWith('g:') ? { g: key.slice(2) } : null);
+
+// "3412", "3 4 1 2" → "3-4-1-2"
+const normFormation = (text) => String(text).replace(/\D/g, '').split('').join('-');
 
 export function renderMatch(app, matchId) {
   const s = store.get();
@@ -37,6 +40,7 @@ export function renderMatch(app, matchId) {
     mom: toText(rec.mom),
     captain: toText(rec.captain),
     formation: rec.formation || '',
+    customFormation: !!rec.formation && !FORMATIONS.includes(rec.formation),
     slots: (rec.slots || []).map(refKey),
     // 감독: 이 경기에 없으면 가장 최근 경기의 감독을 기본값으로
     coach: rec.coach ?? ([...s.matches].sort((a, b) => b.date.localeCompare(a.date)).find((m) => m.record?.coach)?.record.coach || ''),
@@ -98,9 +102,15 @@ export function renderMatch(app, matchId) {
   // 포메이션 배치: 포지션마다 선발 중 한 명을 고름
   function renderSlots() {
     const box = root.querySelector('#slots');
-    const slots = PITCH.formations[draft.formation];
-    if (!slots) { box.innerHTML = ''; return; }
+    const slots = formationSlots(draft.formation);
+    if (!slots) {
+      box.innerHTML = draft.customFormation ? '<p class="meta">줄마다 인원을 적어 주세요 (골키퍼 빼고 합 10명, 예: 3-4-1-2 또는 3412)</p>' : '';
+      return;
+    }
     const starters = list(draft.starters).refs;
+    // 선발 칸에 아직 없는 용병도 고를 수 있게 (고르면 선발에 자동으로 들어감)
+    const bench = draft.guests.filter((g) => g.name && !starters.some((ref) => ref.g === g.id)).map((g) => ({ g: g.id }));
+    const option = (ref, i) => `<option value="${refKey(ref)}" ${refKey(ref) === draft.slots[i] ? 'selected' : ''}>${escapeHtml(label(ref))}</option>`;
     box.innerHTML = `
       <button type="button" class="ghost" id="auto-slots">선발 입력 순서대로 채우기 (GK → 수비 → 미드 → 공격)</button>
       ${slots.map((sl, i) => `
@@ -108,13 +118,14 @@ export function renderMatch(app, matchId) {
           <span class="meta" style="flex:0 0 48px">${sl.role}</span>
           <select data-slot="${i}">
             <option value="">-</option>
-            ${starters.map((ref) => `<option value="${refKey(ref)}" ${refKey(ref) === draft.slots[i] ? 'selected' : ''}>${escapeHtml(label(ref))}</option>`).join('')}
+            ${starters.map((ref) => option(ref, i)).join('')}
+            ${bench.length ? `<optgroup label="용병 (고르면 선발에 추가)">${bench.map((ref) => option(ref, i)).join('')}</optgroup>` : ''}
           </select>
         </div>`).join('')}`;
   }
 
   function slotWarnings(starters) {
-    const slots = PITCH.formations[draft.formation];
+    const slots = formationSlots(draft.formation);
     if (!slots) return [];
     const keys = slots.map((_, i) => draft.slots[i] || '');
     const filled = keys.filter(Boolean);
@@ -188,11 +199,13 @@ export function renderMatch(app, matchId) {
         </div>
         <div data-preview="captain" class="chips"></div>
         <label>라인업 형식
-          <select data-f="formation" style="width:100%">
+          <select data-formation style="width:100%">
             <option value="">리스트형 (포메이션 없음)</option>
-            ${Object.keys(PITCH.formations).map((f) => `<option ${f === draft.formation ? 'selected' : ''}>${f}</option>`).join('')}
+            ${FORMATIONS.map((f) => `<option ${!draft.customFormation && f === draft.formation ? 'selected' : ''}>${f}</option>`).join('')}
+            <option value="custom" ${draft.customFormation ? 'selected' : ''}>직접 입력…</option>
           </select>
         </label>
+        ${draft.customFormation ? `<input data-custom-formation inputmode="numeric" value="${escapeHtml(draft.formation)}" placeholder="예: 3-4-1-2 또는 3412" />` : ''}
         <div id="slots" style="display:grid;gap:6px"></div>
       </div>
 
@@ -255,7 +268,22 @@ export function renderMatch(app, matchId) {
     else if (el.dataset.goal) draft.goals[el.dataset.goal][el.dataset.k] = el.value;
     else if (el.dataset.guest) draft.guests[el.dataset.guest][el.dataset.k] = el.value.trim();
     else if (el.dataset.ogoal) draft.oppGoals[el.dataset.ogoal][el.dataset.k] = el.value;
-    else if (el.dataset.slot) draft.slots[+el.dataset.slot] = el.value;
+    else if (el.dataset.formation != null) {
+      draft.customFormation = el.value === 'custom';
+      if (!draft.customFormation) draft.formation = el.value;
+      render();
+      if (draft.customFormation) root.querySelector('[data-custom-formation]').focus();
+      return;
+    }
+    else if (el.dataset.customFormation != null) draft.formation = normFormation(el.value);
+    else if (el.dataset.slot) {
+      draft.slots[+el.dataset.slot] = el.value;
+      const ref = keyRef(el.value);
+      if (ref?.g && !list(draft.starters).refs.some((r) => sameRef(r, ref))) {
+        draft.starters = [draft.starters.trim().replace(/,$/, ''), toText(ref)].filter(Boolean).join(', ');
+        root.querySelector('[data-f="starters"]').value = draft.starters;
+      }
+    }
     else return;
     updatePreviews();
   });
@@ -287,7 +315,7 @@ export function renderMatch(app, matchId) {
       draft.goals.push({ scorer: '', assist: '', minute: '' });
       render();
     } else if (el.id === 'auto-slots') {
-      draft.slots = list(draft.starters).refs.slice(0, PITCH.formations[draft.formation].length).map(refKey);
+      draft.slots = list(draft.starters).refs.slice(0, formationSlots(draft.formation).length).map(refKey);
       updatePreviews();
     } else if (el.id === 'fill-subs') {
       const st = list(draft.starters).refs;
@@ -333,6 +361,12 @@ export function renderMatch(app, matchId) {
       return false;
     }
 
+    const slots = formationSlots(draft.formation);
+    if (draft.customFormation && draft.formation && !slots) {
+      toast('포메이션을 확인해 주세요. 줄마다 인원을 적고 합이 10명이어야 합니다 (예: 3-4-1-2).', { error: true });
+      return false;
+    }
+
     store.update((st) => {
       const m = st.matches.find((x) => x.id === match.id);
       Object.assign(m, {
@@ -349,9 +383,8 @@ export function renderMatch(app, matchId) {
         goals: goals.map(({ scorer, assist, minute }) => ({ scorer, assist, minute })),
         mom,
         captain,
-        formation: PITCH.formations[draft.formation] ? draft.formation : '',
-        slots: PITCH.formations[draft.formation]
-          ? PITCH.formations[draft.formation].map((_, i) => keyRef(draft.slots[i] || '')) : [],
+        formation: slots ? draft.formation : '',
+        slots: slots ? slots.map((_, i) => keyRef(draft.slots[i] || '')) : [],
         coach: draft.coach.trim(),
         oppGoals: draft.oppGoals.filter((g) => g.minute !== '' || g.name.trim())
           .map((g) => ({ minute: g.minute === '' ? null : +g.minute, name: g.name.trim() })),

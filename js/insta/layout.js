@@ -109,8 +109,42 @@ export const PREVIEW = {
 
 
 // ── 라인업 피치형 (슬라이드 2~5) ──
-// 선수 원의 왼쪽 위 좌표 (PPT 그대로). 순서: GK → 수비(왼→오) → 미드 → 공격 — 경기 편집 화면의 배치 칸 순서와 같음
-const P = (role, x, y) => ({ role, x, y });
+// 선수 원의 왼쪽 위 좌표. 순서: GK → 수비(왼→오) → 미드 → 공격 — 경기 편집 화면의 배치 칸 순서와 같음
+// "3-4-1-2"처럼 줄마다 인원을 적으면 자리를 계산합니다 (PPT의 4-2-3-1·4-4-2·4-3-3·3-5-2 좌표와 같은 규칙)
+const XS = { 1: [506], 2: [311, 701], 3: [246, 506, 766], 4: [214, 408, 604, 798], 5: [194, 350, 506, 662, 818] };
+const DEF = { 2: ['LCB', 'RCB'], 3: ['LCB', 'CB', 'RCB'], 4: ['LB', 'LCB', 'RCB', 'RB'], 5: ['LWB', 'LCB', 'CB', 'RCB', 'RWB'] };
+const MID = { 1: ['CM'], 2: ['LCM', 'RCM'], 3: ['LCM', 'CM', 'RCM'], 4: ['LM', 'LCM', 'RCM', 'RM'], 5: ['LWB', 'LCM', 'CM', 'RCM', 'RWB'] };
+const DM = { 1: ['CDM'], 2: ['LDM', 'RDM'] };
+const AM = { 1: ['CAM'], 2: ['LAM', 'RAM'], 3: ['LW', 'CAM', 'RW'] };
+const FW = { 1: ['ST'], 2: ['LS', 'RS'], 3: ['LW', 'ST', 'RW'], 4: ['LW', 'LS', 'RS', 'RW'] };
+
+export const FORMATIONS = [
+  '4-4-2', '4-3-3', '4-2-3-1', '4-1-4-1', '4-3-1-2', '4-1-2-1-2', '4-2-2-2', '4-4-1-1', '4-5-1',
+  '3-4-3', '3-4-1-2', '3-4-2-1', '3-5-2', '3-5-1-1', '5-3-2', '5-4-1',
+];
+
+// "3-4-1-2" → 자리 11개 [{ role, x, y }]. 형식이 틀리면 null (줄 3~5개, 줄마다 1~5명, 합 10명)
+export function formationSlots(name) {
+  const lines = String(name || '').split('-').map(Number);
+  if (lines.length < 3 || lines.length > 5 || lines.some((k) => !Number.isInteger(k) || k < 1 || k > 5)) return null;
+  if (lines.reduce((a, b) => a + b, 0) !== 10 || lines[0] < 2 || lines.at(-1) > 4) return null;
+  const n = lines.length;
+  const back = n >= 4 ? 934 : 886;
+  const mids = lines.slice(1, -1);
+  const slots = [{ role: 'GK', x: 506, y: 1076 }];
+  lines.forEach((k, i) => {
+    const y = Math.floor(back - ((back - 506) * i) / (n - 1));
+    let roles = MID[k];
+    if (i === 0) roles = DEF[k];
+    else if (i === n - 1) roles = FW[k];
+    else if (k === 5 && lines[0] >= 4) roles = ['LM', 'LCM', 'CM', 'RCM', 'RM']; // 풀백이 있으면 윙백이 아님
+    else if (mids.length > 1 && i === 1 && DM[k]) roles = DM[k];
+    else if (mids.length > 1 && i === n - 2 && AM[k]) roles = AM[k];
+    XS[k].forEach((x, j) => slots.push({ role: roles[j], x, y }));
+  });
+  return slots;
+}
+
 export const PITCH = {
   template: 'assets/templates/base.png',
   comp:     RESULT.comp,
@@ -126,31 +160,4 @@ export const PITCH = {
     label: { size: 27, bold: true, color: C.pink, spc: 2, text: '감독' }, name: { size: 30, bold: true, color: C.white },
   },
   footer: RESULT.footer,
-  formations: {
-    '4-2-3-1': [
-      P('GK', 506, 1076),
-      P('LB', 214, 934), P('LCB', 408, 934), P('RCB', 604, 934), P('RB', 798, 934),
-      P('LDM', 311, 791), P('RDM', 701, 791),
-      P('LW', 246, 648), P('CAM', 506, 648), P('RW', 766, 648),
-      P('ST', 506, 506),
-    ],
-    '4-4-2': [
-      P('GK', 506, 1076),
-      P('LB', 214, 886), P('LCB', 408, 886), P('RCB', 604, 886), P('RB', 798, 886),
-      P('LM', 214, 696), P('LCM', 408, 696), P('RCM', 604, 696), P('RM', 798, 696),
-      P('LS', 311, 506), P('RS', 701, 506),
-    ],
-    '4-3-3': [
-      P('GK', 506, 1076),
-      P('LB', 214, 886), P('LCB', 408, 886), P('RCB', 604, 886), P('RB', 798, 886),
-      P('LCM', 246, 696), P('CM', 506, 696), P('RCM', 766, 696),
-      P('LW', 246, 506), P('ST', 506, 506), P('RW', 766, 506),
-    ],
-    '3-5-2': [
-      P('GK', 506, 1076),
-      P('LCB', 246, 886), P('CB', 506, 886), P('RCB', 766, 886),
-      P('LWB', 194, 696), P('LCM', 350, 696), P('CM', 506, 696), P('RCM', 662, 696), P('RWB', 818, 696),
-      P('LS', 311, 506), P('RS', 701, 506),
-    ],
-  },
 };
