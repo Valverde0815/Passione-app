@@ -44,7 +44,6 @@ export function renderMatch(app, matchId) {
     slots: (rec.slots || []).map(refKey),
     // 감독: 이 경기에 없으면 가장 최근 경기의 감독을 기본값으로
     coach: rec.coach ?? ([...s.matches].sort((a, b) => b.date.localeCompare(a.date)).find((m) => m.record?.coach)?.record.coach || ''),
-    oppShort: match.oppShort || '',
     oppGoals: (rec.oppGoals || []).map((g) => ({ minute: g.minute ?? '', name: g.name || '' })),
   };
 
@@ -167,10 +166,7 @@ export function renderMatch(app, matchId) {
 
       <h2>상대팀 · 결과</h2>
       <div class="card" style="display:grid;gap:8px">
-        <div class="row">
-          <label style="flex:3">상대팀 <input data-f="opponent" value="${escapeHtml(draft.opponent)}" style="width:100%" /></label>
-          <label style="flex:1">상대 약자 <input data-f="oppShort" value="${escapeHtml(draft.oppShort)}" maxlength="4" placeholder="자동" style="width:100%" /></label>
-        </div>
+        <label>상대팀 <input data-f="opponent" value="${escapeHtml(draft.opponent)}" style="width:100%" /></label>
         <div class="row">
           <label>우리 <input data-f="us" type="number" min="0" value="${draft.us}" /></label>
           <label>상대 <input data-f="them" type="number" min="0" value="${draft.them}" /></label>
@@ -389,7 +385,6 @@ export function renderMatch(app, matchId) {
         oppGoals: draft.oppGoals.filter((g) => g.minute !== '' || g.name.trim())
           .map((g) => ({ minute: g.minute === '' ? null : +g.minute, name: g.name.trim() })),
       };
-      m.oppShort = draft.oppShort.trim();
     });
     return true;
   }

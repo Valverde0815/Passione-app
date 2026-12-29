@@ -11,16 +11,6 @@ export function competitionLabel(m) {
   return `${COMPETITION[m.type] || m.type}${m.round ? ` ${m.round}R` : ''}`;
 }
 
-// 상대 약자: 직접 입력한 값, 없으면 상대팀 이름에서 자동 (FC 제외 영문 머리글자 / 한글 앞 두 글자)
-export function oppShort(m) {
-  if (m.oppShort) return m.oppShort.toUpperCase();
-  const name = (m.opponent || '').replace(/\b(F\.?C\.?|C\.?F\.?)\b/gi, '').trim();
-  const words = name.match(/[A-Za-z]+/g);
-  if (words?.length === 1) return words[0].slice(0, 3).toUpperCase();
-  if (words?.length > 1) return words.map((w) => w[0]).join('').slice(0, 3).toUpperCase();
-  return [...name.replace(/\s/g, '')].slice(0, 2).join('');
-}
-
 const upper = (s) => String(s || '').toUpperCase();
 
 // 등번호 오름차순 (번호 없는 용병은 뒤로) — PPT 메모의 권장 순서
@@ -128,15 +118,6 @@ function lineupList(ctx, { match, members }) {
     const L = LINEUP;
     const r = match.record || {};
     const guests = r.guests || [];
-
-    // 상대 약자 원
-    const o = L.oppCircle;
-    ctx.beginPath();
-    ctx.arc(o.box.x + o.box.w / 2, o.box.y + o.box.h / 2, o.box.w / 2 - o.ringWidth / 2, 0, Math.PI * 2);
-    ctx.strokeStyle = o.ring;
-    ctx.lineWidth = o.ringWidth;
-    ctx.stroke();
-    text(ctx, { ...o, align: 'ctr' }, oppShort(match));
 
     text(ctx, L.title, L.title.text);
     text(ctx, L.titleXI, L.titleXI.text);

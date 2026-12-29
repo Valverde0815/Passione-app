@@ -21,7 +21,6 @@ export const C = {
   ink: '#0F080C',
   light: '#DCDCE1',
   light2: '#CDCDD2',
-  oppRing: '#962660',
 };
 
 export const TEAM_NAME = 'FC PASSIONE';
@@ -39,7 +38,6 @@ export const COMPETITION = {
 // ── 라인업 리스트형 (슬라이드 1) ──
 export const LINEUP = {
   template: 'assets/templates/lineup.png',
-  oppCircle: { box: { x: 704, y: 78, w: 86, h: 86 }, ring: C.oppRing, ringWidth: 3, size: 26, color: C.white },
   title:     { box: { x: 580, y: 196, w: 275, h: 80 }, align: 'l', size: 72, color: C.white, text: 'STARTING' },
   titleXI:   { box: { x: 865, y: 190, w: 120, h: 102 }, align: 'l', size: 92, color: C.pink, text: 'XI' },
   label:     { box: { x: 740, y: 293, w: 300, h: 42 }, align: 'r', size: 28, bold: true, color: C.gray, text: '선발 라인업' },
